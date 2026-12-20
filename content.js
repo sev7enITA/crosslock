@@ -67,10 +67,11 @@
     const label = document.createElement("strong");
     label.textContent = result.label || "Offer";
     const count = document.createElement("p");
+    const checkedLabel = `${result.checked} ${result.checked === 1 ? "product" : "products"} checked`;
     count.textContent = result.complete
-      ? `${result.checked} products checked`
+      ? checkedLabel
       : result.checked
-        ? `${result.checked} products checked. Some offer contents are unknown.`
+        ? `${checkedLabel}. Some offer contents are unknown.`
         : "Offer contents could not be verified.";
     row.append(label, count);
 
