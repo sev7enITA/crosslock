@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "CrossLock: Steam <-> GOG",
-  "version": "1.1.0",
+  "name": "CrossLock for Steam and GOG",
+  "version": "1.2.0",
   "minimum_chrome_version": "103",
-  "description": "Controlla le librerie Steam e GOG e avvisa di possibili acquisti duplicati.",
+  "description": "See possible duplicate purchases on Steam and GOG product pages and in both carts.",
   "permissions": ["storage"],
   "host_permissions": [
     "https://api.steampowered.com/*",
@@ -17,6 +17,7 @@
   },
   "action": {
     "default_popup": "popup.html",
+    "default_title": "CrossLock",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -32,10 +33,16 @@
         "https://store.steampowered.com/app/*",
         "https://store.steampowered.com/bundle/*",
         "https://store.steampowered.com/sub/*",
+        "https://store.steampowered.com/cart",
+        "https://store.steampowered.com/cart/*",
         "https://www.gog.com/*/game/*",
-        "https://www.gog.com/game/*"
+        "https://www.gog.com/game/*",
+        "https://www.gog.com/checkout",
+        "https://www.gog.com/checkout/*",
+        "https://www.gog.com/*/checkout",
+        "https://www.gog.com/*/checkout/*"
       ],
-      "js": ["library.js", "storefront.js", "content.js"],
+      "js": ["library.js", "storefront.js", "cart.js", "content.js"],
       "css": ["styles.css"],
       "run_at": "document_start"
     }

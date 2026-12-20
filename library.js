@@ -21,12 +21,12 @@ const CrossLockLibrary = (() => {
   }
 
   function describe(status, lastSync) {
-    if (status === "missing") return "Libreria mai sincronizzata.";
-    if (status === "failed") return "Sincronizzazione non riuscita. Nessuna copia disponibile.";
-    if (status === "unavailable") return "Verifica non disponibile. Ricarica la scheda o apri CrossLock.";
-    const date = new Date(lastSync).toLocaleString("it-IT");
-    if (status === "stale") return `Sincronizzazione non riuscita. Copia precedente del ${date}.`;
-    return `Ultima sincronizzazione: ${date}.`;
+    if (status === "missing") return "Library has never been synced.";
+    if (status === "failed") return "Sync failed. No library snapshot is available.";
+    if (status === "unavailable") return "Check unavailable. Reload the page or open CrossLock.";
+    const date = new Date(lastSync).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+    if (status === "stale") return `Sync failed. Using the snapshot from ${date}.`;
+    return `Last synced: ${date}.`;
   }
 
   return { stores, storageKeys, snapshot, describe };

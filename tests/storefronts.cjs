@@ -8,6 +8,9 @@ const steam = "https://store.steampowered.com/app/368340/CrossLockFixture/";
 const gog = "https://www.gog.com/en/game/crosslock_fixture";
 const steamBundle = "https://store.steampowered.com/bundle/101/CrossLockFixture/";
 const gogBundle = "https://www.gog.com/en/game/crosslock_bundle";
+const steamCart = "https://store.steampowered.com/cart/?crosslock_fixture=1";
+const gogCart = "https://www.gog.com/en/checkout/?crosslock_fixture=1";
+const gogBundleCart = "https://www.gog.com/en/checkout/?crosslock_bundle_fixture=1";
 const banner = "#crosslock-alert-banner";
 const lock = "data-crosslock-locked";
 const games = [
@@ -63,7 +66,35 @@ const fixtures = {
   [gogBundle]: `${gogCard("1604726955", "Fixture bundle")}<script>
     window.productcardData.cardProductBundleChildren = [{"id":1440166342,"title":"Fallout","slug":"fallout"},{"id":1248282609,"title":"Fallout 3 GOTY","slug":"fallout_3_game_of_the_year_edition"}];
     </script><h1 class="productcard-basics__title productcard-basics__title--bundle">Fixture bundle</h1>
-    <div class="product-actions"><button id="buy" class="buy-now-button" data-fixture-action>Buy now</button></div>`
+    <div class="product-actions"><button id="buy" class="buy-now-button" data-fixture-action>Buy now</button></div>`,
+  [steamCart]: `<main>
+    <div role="button"><div class="cart-row" id="steam-cart-row">
+      <a href="/app/368340/CrossCode/"><img alt=""></a>
+      <div id="game-title">CrossCode</div>
+      <div id="remove" role="button" aria-labelledby="remove game-title">Remove</div>
+    </div></div>
+    <a href="/app/367520/Hollow_Knight/">Recommended: Hollow Knight</a>
+    <button id="next" data-fixture-action>Continue to payment</button>
+    </main>`,
+  [gogCart]: `<main>
+    <ul class="menu-v3__cart-list"><li event-context="cart" menu-product="1252295864">
+       <a class="menu-v3__cart-row-title" href="/en/game/crosslock_fixture">CrossCode</a>
+    </li></ul>
+    <coa-cart-section>
+      <a id="gog-cart-row" class="product-item__link" href="/en/game/crosslock_fixture">
+        <span class="product-item__title">CrossCode</span>
+      </a>
+    </coa-cart-section>
+    <a href="/en/game/hollow_knight">Recommended: Hollow Knight</a>
+    <button id="next" data-fixture-action>Continue to payment</button>
+    </main>`,
+  [gogBundleCart]: `<main>
+    <coa-cart-section>
+      <a class="product-item__link" href="/en/game/crosslock_bundle">
+        <span class="product-item__title">Fixture bundle</span>
+      </a>
+    </coa-cart-section>
+    </main>`
 };
 
 async function waitForLock(locator, locked) {
@@ -74,7 +105,7 @@ async function waitForLock(locator, locked) {
 async function verifyFixture(page, url, key) {
   await page.goto(url);
   const purchase = page.locator("#buy");
-  await page.locator(banner).getByText("Prodotti già presenti", { exact: false }).waitFor();
+  await page.locator(banner).getByText("Items already in your", { exact: false }).waitFor();
   await waitForLock(purchase, true);
   assert.equal(await purchase.getAttribute("aria-disabled"), "true");
 
@@ -131,7 +162,7 @@ async function verifyLive(context) {
     try {
       const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
       assert.equal(response.status(), 200);
-      await page.locator(banner).getByText("Prodotti già presenti", { exact: false }).waitFor();
+      await page.locator(banner).getByText("Items already in your", { exact: false }).waitFor();
       const controls = page.locator(main);
       assert.ok(await controls.count());
       for (const control of await controls.all()) await waitForLock(control, true);
@@ -143,11 +174,64 @@ async function verifyLive(context) {
   const partial = await context.newPage();
   try {
     await partial.goto("https://www.gog.com/en/game/endless_bundle", { waitUntil: "domcontentloaded" });
-    await partial.locator(banner).getByText("Composizione dell’offerta non verificabile", { exact: false }).waitFor();
+    await partial.locator(banner).getByText("Offer contents could not be verified", { exact: false }).waitFor();
     await waitForLock(partial.locator("button.buy-now-button").first(), false);
     console.log("PASS public GOG legacy pack: unverified composition is visible");
   } finally {
     await partial.close();
+  }
+}
+
+async function verifyCartFixture(page, url, heading, oppositeStore) {
+  await page.goto(url);
+  const notice = page.locator(banner);
+  await notice.getByText(`Items already in your ${oppositeStore} library`, { exact: false }).waitFor();
+  await notice.getByText("CrossCode · Verified product match", { exact: true }).waitFor();
+  assert.equal(await notice.getByText("Hollow Knight", { exact: false }).count(), 0);
+  assert.equal(await notice.getByRole("checkbox").count(), 0);
+  await page.locator("#next").click();
+  assert.equal(await page.locator("#actions").textContent(), "1");
+  await page.locator(heading).evaluate((row) => row.remove());
+  await notice.getByText("No cart items could be read yet", { exact: false }).waitFor();
+  assert.equal(await notice.getByText("CrossCode", { exact: false }).count(), 0);
+  console.log(`PASS ${oppositeStore === "GOG" ? "Steam" : "GOG"} cart fixture: cross-store match, recommendation ignored, removal refresh and unchanged checkout control`);
+}
+
+async function verifyLiveCart(context, worker, {
+  store, productUrl, addButton, cartUrl, opposite, matches = ["CrossCode"], offerPrefix
+}) {
+  // Each test starts with a fresh guest cart in this disposable browser profile.
+  await context.clearCookies();
+  const page = await context.newPage();
+  try {
+    // Populate only this disposable guest cart. Fixtures exercise the alert after the
+    // synthetic libraries are restored. No checkout or payment control is clicked.
+    await worker.evaluate(() => chrome.storage.local.set({ steamGames: [], gogGames: [] }));
+    await page.goto(productUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
+    await page.locator(banner).getByText("No match in your saved", { exact: false }).waitFor();
+    await page.getByRole("button", { name: /reject all|necessary only|only essential/i }).first()
+      .click({ timeout: 1800 }).catch(() => {});
+    await page.locator(addButton).filter({ visible: true }).first().click();
+    if (store === "Steam") {
+      await page.getByText("Added to your cart!", { exact: true }).waitFor();
+    } else {
+      await page.locator('[selenium-id="CheckoutButton"]').filter({ visible: true }).first().waitFor();
+    }
+    await seed(worker);
+    await page.goto(cartUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
+    const notice = page.locator(banner);
+    await notice.getByText(`Items already in your ${opposite} library`, { exact: false }).waitFor();
+    const offer = offerPrefix ? notice.locator(`[data-crosslock-offer^="${offerPrefix}"]`) : notice;
+    for (const title of matches) {
+      await offer.getByText(`${title} · Verified product match`, { exact: true }).waitFor();
+    }
+    assert.equal(await notice.getByRole("checkbox").count(), 0);
+    console.log(`PASS live ${store} guest cart: ${matches.join(", ")} matched against the synthetic ${opposite} library`);
+  } catch (error) {
+    const report = await page.locator(banner).textContent({ timeout: 500 }).catch(() => "");
+    throw new Error(`${store} guest cart check failed. Cart panel: ${report}`, { cause: error });
+  } finally {
+    await page.close();
   }
 }
 
@@ -170,7 +254,7 @@ async function main() {
   try {
     await mkdir(extension);
     for (const path of ["manifest.json", "background.js", "content.js", "library.js", "matcher.js",
-      "catalog.js", "catalog-links.js", "storefront.js", "popup.html", "popup.js", "styles.css", "icons"]) {
+      "catalog.js", "catalog-links.js", "storefront.js", "cart.js", "popup.html", "popup.js", "styles.css", "icons"]) {
       await cp(join(root, path), join(extension, path), { recursive: true });
     }
     context = await chromium.launchPersistentContext(join(directory, "profile"), {
@@ -204,39 +288,62 @@ async function main() {
     const popup = await context.newPage();
     await steamPage.goto(steam);
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await steamPage.locator(banner).getByText("Libreria mai sincronizzata.", { exact: false }).waitFor();
+    assert.equal(await popup.locator("html").getAttribute("lang"), "en");
+    const logo = popup.locator('h1 img[src="icons/icon48.png"]');
+    await logo.waitFor();
+    assert.ok(await logo.evaluate((image) => image.complete && image.naturalWidth > 0));
+    await steamPage.locator(banner).getByText("Library has never been synced.", { exact: false }).waitFor();
     await waitForLock(steamPage.locator("#buy"), false);
     await popup.locator("#manual-query").fill("CrossCode");
     await popup.locator("#btn-manual-check").click();
-    await popup.locator("#manual-result").getByText(/GOG · Libreria mai sincronizzata/).waitFor();
+    await popup.locator("#manual-result").getByText(/GOG · Library has never been synced/).waitFor();
 
     await seed(worker);
-    await popup.locator("#manual-result").getByText(/GOG · Stesso titolo in libreria: CrossCode/).waitFor();
+    await popup.locator("#manual-result").getByText(/GOG · Same title in your library: CrossCode/).waitFor();
     await verifyFixture(steamPage, steam, "package:1001");
     await verifyFixture(gogPage, gog, "gog:crosslock_fixture");
 
     await worker.evaluate(() => chrome.storage.local.set({ gogSyncFailed: true }));
-    await steamPage.locator(banner).getByText("Copia precedente del", { exact: false }).waitFor();
+    await steamPage.locator(banner).getByText("Using the snapshot from", { exact: false }).waitFor();
     await waitForLock(steamPage.locator("#buy"), true);
     await worker.evaluate(() => chrome.storage.local.set({ gogGames: [], gogSyncFailed: false }));
-    await steamPage.locator(banner).getByText("Nessuna corrispondenza", { exact: false }).waitFor();
+    await steamPage.locator(banner).getByText("No match in your saved", { exact: false }).waitFor();
     await waitForLock(steamPage.locator("#buy"), false);
 
     await seed(worker);
     await steamPage.goto(steamBundle);
-    await steamPage.locator(banner).getByText("2 prodotti controllati", { exact: false }).waitFor();
+    await steamPage.locator(banner).getByText("2 products checked", { exact: false }).waitFor();
     await waitForLock(steamPage.locator("#buy"), true);
     await gogPage.goto(gogBundle);
-    await gogPage.locator(banner).getByText(/Fallout · Stesso prodotto verificato/).waitFor();
-    await gogPage.locator(banner).getByText(/Fallout 3 GOTY · Possibile edizione diversa/).waitFor();
+    await gogPage.locator(banner).getByText(/Fallout · Verified product match/).waitFor();
+    await gogPage.locator(banner).getByText(/Fallout 3 GOTY · Possible different edition/).waitFor();
     await waitForLock(gogPage.locator("#buy"), true);
     console.log("PASS bundle fixtures: complete membership, verified overlaps, edition warning and offer isolation");
+    await verifyCartFixture(steamPage, steamCart, "#steam-cart-row", "GOG");
+    await verifyCartFixture(gogPage, gogCart, "#gog-cart-row", "Steam");
+    await gogPage.goto(gogBundleCart);
+    await gogPage.locator(banner).getByText("Fallout · Verified product match", { exact: true }).waitFor();
+    await gogPage.locator(banner).getByText("Fallout 3 GOTY · Possible different edition", { exact: true }).waitFor();
+    console.log("PASS GOG cart bundle resolves its listed components and distinguishes an edition");
 
     if (process.argv.includes("--live")) {
       await verifyLive(context);
+      await verifyLiveCart(context, worker, {
+        store: "Steam", productUrl: "https://store.steampowered.com/app/368340/CrossCode/",
+        addButton: "#btn_add_to_cart_66912", cartUrl: "https://store.steampowered.com/cart/", opposite: "GOG"
+      });
+      await verifyLiveCart(context, worker, {
+        store: "Steam", productUrl: "https://store.steampowered.com/bundle/74256/Infinite_Alliance/",
+        addButton: 'a[href^="javascript:addBundleToCart(" i]', cartUrl: "https://store.steampowered.com/cart/",
+        opposite: "GOG", matches: ["CrossCode", "Chained Echoes"], offerPrefix: "cart:bundle:74256:"
+      });
+      await verifyLiveCart(context, worker, {
+        store: "GOG", productUrl: "https://www.gog.com/en/game/crosscode",
+        addButton: '[selenium-id="AddToCartButton"]', cartUrl: "https://www.gog.com/en/checkout/", opposite: "Steam"
+      });
       const saved = await worker.evaluate(() => chrome.storage.local.get(["gogGames", "gogLastSync"]));
       await popup.locator("#btn-sync-gog").click();
-      await popup.locator("#gog-status").getByText("Copia precedente del", { exact: false }).waitFor();
+      await popup.locator("#gog-status").getByText("Using the snapshot from", { exact: false }).waitFor();
       assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(["gogGames", "gogLastSync"])), saved);
       console.log("PASS anonymous GOG sync reports failure and preserves the synthetic snapshot");
     }

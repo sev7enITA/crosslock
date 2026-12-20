@@ -19,11 +19,11 @@ function renderManualCheck(data) {
     const line = document.createElement("div");
     let summary = "";
     if (match?.kind === "same-title") {
-      summary = `Stesso titolo in libreria: ${match.matchedGame.title}. `;
+      summary = `Same title in your library: ${match.matchedGame.title}. `;
     } else if (match?.kind === "related-version") {
-      summary = `Possibile variante o edizione diversa: ${match.matchedGame.title}. `;
+      summary = `Possible variant or different edition: ${match.matchedGame.title}. `;
     } else if (status === "synced" || status === "stale") {
-      summary = "Nessuna corrispondenza nella copia locale. ";
+      summary = "No match in the saved library. ";
     }
     line.textContent = `${storeName} · ${summary}${CrossLockLibrary.describe(status, lastSync)}`;
     searchResult.append(line);
@@ -37,11 +37,11 @@ async function refreshState({ loadCredentials = false } = {}) {
     if (requestedRevision !== revision) return;
     for (const store of stores) {
       const { games, status, lastSync } = CrossLockLibrary.snapshot(data, store);
-      document.getElementById(`${store}-count`).textContent = lastSync ? `${games.length} giochi` : "";
+      document.getElementById(`${store}-count`).textContent = lastSync ? `${games.length} games` : "";
       const message = CrossLockLibrary.describe(status, lastSync);
       const syncError = syncErrors.get(store);
       document.getElementById(`${store}-status`).textContent = pending.has(store)
-        ? "Sincronizzazione in corso…"
+        ? "Sync in progress…"
         : syncError ? `${syncError} ${message}` : message;
     }
     if (loadCredentials && !steamKey.value && !steamId.value) {
@@ -52,9 +52,9 @@ async function refreshState({ loadCredentials = false } = {}) {
   } catch {
     if (requestedRevision !== revision) return;
     for (const store of stores) {
-      document.getElementById(`${store}-status`).textContent = "Libreria locale non disponibile.";
+      document.getElementById(`${store}-status`).textContent = "Local library unavailable.";
     }
-    searchResult.textContent = checkedQuery ? "Verifica non disponibile." : "";
+    searchResult.textContent = checkedQuery ? "Check unavailable." : "";
   }
 }
 
@@ -68,12 +68,12 @@ for (const store of stores) {
     button.disabled = true;
     pending.add(store);
     syncErrors.delete(store);
-    document.getElementById(`${store}-status`).textContent = "Sincronizzazione in corso…";
+    document.getElementById(`${store}-status`).textContent = "Sync in progress…";
     try {
       const response = await chrome.runtime.sendMessage(message);
-      if (!response?.ok) syncErrors.set(store, response?.error ?? "Sincronizzazione non disponibile.");
+      if (!response?.ok) syncErrors.set(store, response?.error ?? "Sync unavailable.");
     } catch {
-      syncErrors.set(store, "Sincronizzazione non disponibile.");
+      syncErrors.set(store, "Sync unavailable.");
     } finally {
       button.disabled = false;
       pending.delete(store);

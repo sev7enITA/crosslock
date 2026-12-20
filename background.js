@@ -10,7 +10,7 @@ async function fetchLibrary(url, errorLabel, options = {}) {
   try {
     response = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
   } catch {
-    throw new Error(`${errorLabel}. Controlla la rete e riprova.`);
+    throw new Error(`${errorLabel}. Check your network connection and try again.`);
   }
   if (!response.ok) throw new Error(`${errorLabel} (HTTP ${response.status}).`);
   if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -27,7 +27,7 @@ async function syncSteamLibrary(apiKey, steamId) {
   apiKey = typeof apiKey === "string" ? apiKey.trim() : "";
   steamId = typeof steamId === "string" ? steamId.trim() : "";
   if (!apiKey || !steamId) {
-    throw new Error("Inserisci sia la Steam Web API Key sia il tuo SteamID64.");
+    throw new Error("Enter both your Steam Web API key and SteamID64.");
   }
 
   const url = new URL("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/");
@@ -35,11 +35,11 @@ async function syncSteamLibrary(apiKey, steamId) {
     key: apiKey, steamid: steamId, include_appinfo: "1",
     include_played_free_games: "1", format: "json"
   });
-  const payload = await fetchLibrary(url, "Errore Steam. Verifica API Key e SteamID64");
+  const payload = await fetchLibrary(url, "Steam request failed. Check your API key and SteamID64");
   const owned = payload?.response;
   const rawGames = owned?.games ?? (owned?.game_count === 0 ? [] : null);
   if (!Array.isArray(rawGames)) {
-    throw new Error("Libreria Steam non disponibile. Verifica la visibilità dei dettagli di gioco.");
+    throw new Error("Your Steam library is unavailable. Check the visibility of your game details.");
   }
 
   const games = rawGames
@@ -54,13 +54,13 @@ async function syncGogLibrary() {
   for (let page = 1; page <= totalPages; page++) {
     const url = `https://www.gog.com/account/getFilteredProducts?mediaType=1&page=${page}`;
     const data = await fetchLibrary(
-      url, "Errore GOG. Verifica la sessione su www.gog.com", { credentials: "include" }
+      url, "GOG request failed. Check that you are signed in at www.gog.com", { credentials: "include" }
     );
     const rawPages = data?.totalPages;
     const pages = typeof rawPages === "string" && /^\d+$/u.test(rawPages) ? Number(rawPages) : rawPages;
     if (!Array.isArray(data?.products) || !Number.isSafeInteger(pages) || pages < 0 ||
         (page > 1 && pages !== totalPages) || (pages === 0 && data.products.length)) {
-      throw new Error("Libreria GOG incompleta. Riprova la sincronizzazione.");
+      throw new Error("The GOG library is incomplete. Try syncing again.");
     }
     totalPages = pages;
     for (const item of data.products) {
@@ -73,18 +73,18 @@ async function syncGogLibrary() {
   if (!games.length) {
     const session = await fetchLibrary(
       "https://www.gog.com/userData.json",
-      "Impossibile verificare la sessione GOG",
+      "Could not verify the GOG session",
       { credentials: "include", cache: "no-store" }
     );
     if (session?.isLoggedIn !== true) {
-      throw new Error("Sessione GOG non attiva. Accedi a GOG e riprova.");
+      throw new Error("Your GOG session is inactive. Sign in to GOG and try again.");
     }
   }
   return { games };
 }
 
 async function sync(store, load) {
-  if (syncInProgress.has(store)) throw new Error("Sincronizzazione già in corso.");
+  if (syncInProgress.has(store)) throw new Error("A sync is already in progress.");
   syncInProgress.add(store);
   const [gamesKey, dateKey, failedKey] = CrossLockLibrary.storageKeys(store);
   try {
@@ -157,7 +157,7 @@ async function checkOffer(store, offer, owned) {
 async function checkOffers(store, offers) {
   if ((store !== "steam" && store !== "gog") || !Array.isArray(offers) || !offers.length ||
       offers.some((offer) => typeof offer?.key !== "string" || offer.key.length > 200)) {
-    throw new Error("Offerta non riconosciuta.");
+    throw new Error("Unrecognized offer.");
   }
   const oppositeStore = store === "steam" ? "gog" : "steam";
   const data = await chrome.storage.local.get(CrossLockLibrary.storageKeys(oppositeStore));
@@ -178,7 +178,7 @@ async function handleMessage(message) {
     case "CHECK_TITLE": {
       const { currentStore, title } = message;
       if ((currentStore !== "steam" && currentStore !== "gog") || typeof title !== "string" || !title.trim()) {
-        throw new Error("Scheda prodotto non riconosciuta.");
+        throw new Error("Unrecognized product page.");
       }
       const oppositeStore = currentStore === "steam" ? "gog" : "steam";
       const data = await chrome.storage.local.get(CrossLockLibrary.storageKeys(oppositeStore));
@@ -189,14 +189,14 @@ async function handleMessage(message) {
       };
     }
     default:
-      throw new Error("Tipo di messaggio non riconosciuto.");
+      throw new Error("Unrecognized message type.");
   }
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   handleMessage(message).then(
     (result) => sendResponse({ ok: true, ...result }),
-    (error) => sendResponse({ ok: false, error: error.message || "Operazione non riuscita." })
+    (error) => sendResponse({ ok: false, error: error.message || "The check failed." })
   );
   return true;
 });
