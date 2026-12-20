@@ -4,16 +4,41 @@ const { join } = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function loadExtension({ data = {}, fetch = async () => { throw new Error("Unexpected request"); } } = {}) {
+const extensionId = "crosslock-test";
+const popupSender = { id: extensionId, url: `chrome-extension://${extensionId}/popup.html` };
+const testKey = "a".repeat(32);
+const testId = "76561198000000000";
+
+function storefrontSender(store) {
+  const url = store === "steam" ? "https://store.steampowered.com/cart/" : "https://www.gog.com/en/checkout";
+  return { id: extensionId, frameId: 0, url, tab: { id: 1 } };
+}
+
+function storageArea(data) {
+  const asArray = (keys) => Array.isArray(keys) ? keys : [keys];
+  return {
+    get: async (keys) => Object.fromEntries(asArray(keys).map((key) => [key, data[key]])),
+    set: async (values) => Object.assign(data, values),
+    remove: async (keys) => asArray(keys).forEach((key) => delete data[key]),
+    setAccessLevel: async () => {},
+    onChanged: { addListener: () => {} }
+  };
+}
+
+function loadExtension({
+  data = {}, local = { crossLockConsentV1: true },
+  fetch = async () => { throw new Error("Unexpected request"); }
+} = {}) {
   let listener;
   const context = vm.createContext({
-    AbortSignal, URL, URLSearchParams, fetch,
+    AbortController, AbortSignal, clearTimeout, setTimeout, TextEncoder, URL, URLSearchParams, fetch,
     chrome: {
-      runtime: { onMessage: { addListener: (callback) => { listener = callback; } } },
-      storage: { local: {
-        get: async (keys) => Object.fromEntries(keys.map((key) => [key, data[key]])),
-        set: async (values) => Object.assign(data, values)
-      } }
+      runtime: {
+        id: extensionId, getURL: (path) => `chrome-extension://${extensionId}/${path}`,
+        onMessage: { addListener: (callback) => { listener = callback; } }
+      },
+      tabs: { query: async () => [] },
+      storage: { local: storageArea(local), session: storageArea(data) }
     }
   });
   const load = (file) => vm.runInContext(readFileSync(join(__dirname, "..", file), "utf8"), context);
@@ -21,7 +46,8 @@ function loadExtension({ data = {}, fetch = async () => { throw new Error("Unexp
   load("background.js");
   return {
     matcher: vm.runInContext("CrossLockMatcher", context),
-    send: (message) => new Promise((resolve) => listener(message, {}, resolve))
+    send: (message, sender = message.type === "CHECK_OFFERS" ? storefrontSender(message.currentStore) : popupSender) =>
+      new Promise((resolve) => listener(message, sender, resolve))
   };
 }
 
@@ -67,7 +93,7 @@ test("distinguishes never-synced, failed, stale, and synced empty libraries", as
   assert.equal((await check()).status, "missing");
   assert.equal((await send({ type: "SYNC_STEAM" })).ok, false);
   assert.equal((await check()).status, "failed");
-  assert.equal((await send({ type: "SYNC_STEAM", apiKey: "test-only", steamId: "test-only" })).count, 0);
+  assert.equal((await send({ type: "SYNC_STEAM", apiKey: testKey, steamId: testId })).count, 0);
   assert.equal((await check()).status, "synced");
   assert.equal((await check()).match, null);
   const oldDate = data.steamLastSync;
@@ -77,26 +103,74 @@ test("distinguishes never-synced, failed, stale, and synced empty libraries", as
   assert.equal(stale.lastSync, oldDate);
 });
 
-test("GOG pagination saves all pages atomically and preserves the snapshot on error", async () => {
+test("consent gates checks and sync, legacy plaintext data is removed, and Steam credentials stay transient", async () => {
   const data = {};
-  let interrupted = false;
+  const local = { steamApiKey: "old-test-key", steamId: "old-id", steamGames: [{ title: "Legacy" }] };
   const requests = [];
   const { send } = loadExtension({
-    data,
+    data, local,
     fetch: async (url, options) => {
-      const page = new URL(url).searchParams.get("page");
-      assert.equal(options.credentials, "include");
-      requests.push(page);
-      if (interrupted && page === "2") return new Response("<html>login</html>");
-      return json({ totalPages: 2, products: [{ id: page, title: page === "1" ? "Celeste" : "CrossCode" }] });
+      requests.push(new URL(url));
+      assert.equal(options.headers["x-webapi-key"], testKey);
+      assert.equal(options.credentials, "omit");
+      assert.equal(options.redirect, "error");
+      return json({ response: { games: [{ appid: 368340, name: "CrossCode" }] } });
     }
   });
-  assert.equal((await send({ type: "SYNC_GOG" })).count, 2);
-  assert.deepEqual(requests, ["1", "2"]);
+  const sync = { type: "SYNC_STEAM", apiKey: testKey, steamId: testId };
+  assert.equal((await send(sync)).ok, false);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(local, {});
+  assert.equal((await send({ type: "SET_ACCESS", enabled: true })).enabled, true);
+  assert.equal((await send(sync, storefrontSender("gog"))).ok, false);
+  assert.equal((await send(sync)).count, 1);
+  assert.equal(requests[0].searchParams.has("key"), false);
+  assert.equal(requests[0].searchParams.get("steamid"), testId);
+  assert.deepEqual(local, { crossLockConsentV1: true });
+  assert.deepEqual(Object.keys(data).sort(), ["steamGames", "steamLastSync", "steamSyncFailed"]);
+  const mismatched = await send({
+    type: "CHECK_OFFERS", currentStore: "steam", offers: [{
+      key: "gog:1", complete: true, products: [{ id: "1252295864", title: "CrossCode" }]
+    }]
+  }, storefrontSender("gog"));
+  assert.equal(mismatched.results[0].matches[0].evidence, "verified");
+  assert.equal("lastSync" in mismatched, false);
+  await send({ type: "SET_ACCESS", enabled: false });
+  assert.deepEqual(data, {});
+  assert.deepEqual(local, {});
+});
+
+test("revoking while Steam sync is pending keeps the session data cleared", async () => {
+  const data = {};
+  let release;
+  let started;
+  const requestStarted = new Promise((resolve) => { started = resolve; });
+  const { send } = loadExtension({
+    data,
+    fetch: async () => new Promise((resolve) => {
+      release = resolve;
+      started();
+    })
+  });
+  const pending = send({ type: "SYNC_STEAM", apiKey: testKey, steamId: testId });
+  await requestStarted;
+  await send({ type: "SET_ACCESS", enabled: false });
+  release(json({ response: { games: [{ appid: 368340, name: "CrossCode" }] } }));
+  assert.equal((await pending).ok, false);
+  assert.deepEqual(data, {});
+});
+
+test("GOG imports locally and preserves an existing snapshot when a replacement is invalid", async () => {
+  const data = {};
+  const { send } = loadExtension({ data });
+  const result = await send({ type: "IMPORT_GOG", text: "[PROTOTYPE]\nCrossCode\nCrossCode" });
+  assert.equal(result.count, 2);
+  assert.equal(data.gogGames.map((row) => row.title).join(","), "[PROTOTYPE],CrossCode");
   const oldGames = data.gogGames;
   const oldDate = data.gogLastSync;
-  interrupted = true;
-  assert.equal((await send({ type: "SYNC_GOG" })).ok, false);
+  assert.equal((await send({
+    type: "IMPORT_GOG", format: "json", text: '[{"title":"Another game"},{"id":"invalid","title":"Bad item"}]'
+  })).ok, false);
   assert.equal(data.gogGames, oldGames);
   assert.equal(data.gogLastSync, oldDate);
   const check = await send({ type: "CHECK_TITLE", currentStore: "steam", title: "CrossCode" });
@@ -104,36 +178,13 @@ test("GOG pagination saves all pages atomically and preserves the snapshot on er
   assert.equal(check.match.kind, "same-title");
 });
 
-test("an overlapping sync does not mark the saved library as failed", async () => {
-  let respond;
+test("clearing libraries keeps access enabled and drops the loaded titles", async () => {
   const data = {};
-  const { send } = loadExtension({
-    data,
-    fetch: (url) => new URL(url).pathname === "/userData.json"
-      ? Promise.resolve(json({ isLoggedIn: true }))
-      : new Promise((resolve) => { respond = resolve; })
-  });
-  const original = send({ type: "SYNC_GOG" });
-  assert.equal((await send({ type: "SYNC_GOG" })).ok, false);
-  assert.equal(data.gogSyncFailed, undefined);
-  respond(json({ totalPages: 0, products: [] }));
-  assert.equal((await original).ok, true);
-  assert.equal(data.gogSyncFailed, false);
-});
-
-test("an ambiguous empty GOG library never erases a previous snapshot", async () => {
-  const data = { gogGames: [{ title: "Celeste" }], gogLastSync: 123 };
-  const { send } = loadExtension({
-    data,
-    fetch: async (url) => new URL(url).pathname === "/userData.json"
-      ? json({ isLoggedIn: false })
-      : json({ totalPages: 0, products: [] })
-  });
-  assert.equal((await send({ type: "SYNC_GOG" })).ok, false);
-  const check = await send({ type: "CHECK_TITLE", currentStore: "steam", title: "Celeste" });
-  assert.equal(check.status, "stale");
-  assert.equal(check.lastSync, 123);
-  assert.equal(check.match.kind, "same-title");
+  const { send } = loadExtension({ data });
+  assert.equal((await send({ type: "IMPORT_GOG", text: "CrossCode" })).ok, true);
+  assert.equal((await send({ type: "CLEAR_LIBRARIES" })).ok, true);
+  assert.deepEqual(data, {});
+  assert.equal((await send({ type: "GET_ACCESS" })).enabled, true);
 });
 
 test("known homonyms and different editions stay distinct in a GOG bundle", async () => {
@@ -210,14 +261,18 @@ test("Steam package checks are scoped per offer and lookup failure leaves a part
   assert.equal(result.results[1].matches.length, 0);
 });
 
-test("GOG sync preserves product IDs and slugs from the library payload", async () => {
+test("GOG JSON import preserves optional product IDs, slugs, and edition-specific matches", async () => {
   const data = {};
-  const { send } = loadExtension({ data, fetch: async () => json({
-    totalPages: 1, products: [
-      { id: 1252295864, title: "CrossCode", slug: "crosscode" },
-      { id: 1308320804, title: "Hollow Knight", url: "https://www.gog.com/en/game/hollow_knight" }
-    ]
-  }) });
-  assert.equal((await send({ type: "SYNC_GOG" })).count, 2);
+  const { send } = loadExtension({ data });
+  const imported = await send({ type: "IMPORT_GOG", format: "json", text: JSON.stringify([
+    { id: 1252295864, title: "CrossCode", slug: "crosscode" },
+    { id: 1308320804, title: "Hollow Knight", slug: "https://www.gog.com/en/game/hollow_knight" }
+  ]) });
+  assert.equal(imported.count, 2);
   assert.equal(data.gogGames.map((row) => row.slug).join(","), "crosscode,hollow_knight");
+  const result = await send({
+    type: "CHECK_OFFERS", currentStore: "steam",
+    offers: [{ key: "app:368340", products: [{ id: "368340", title: "CrossCode" }], complete: true }]
+  });
+  assert.equal(result.results[0].matches[0].evidence, "verified");
 });

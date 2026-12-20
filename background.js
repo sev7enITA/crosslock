@@ -1,103 +1,159 @@
 importScripts("matcher.js", "library.js", "catalog-links.js", "catalog.js");
 
-const syncInProgress = new Set();
+const syncInProgress = new Map();
 const steamPackages = new Map();
 const MAX_OFFERS = 24;
 const MAX_MEMBERS = 160;
+const MAX_LIBRARY_GAMES = 20000;
+const syncBudget = 60000;
+const libraryKeys = Object.keys(CrossLockLibrary.stores).flatMap(CrossLockLibrary.storageKeys);
+const ready = Promise.all([
+  chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
+  chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
+  chrome.storage.local.remove(["steamApiKey", "steamId", ...libraryKeys])
+]).then(async () => {
+  const data = await chrome.storage.local.get(CrossLockLibrary.consentKey);
+  enabled = data[CrossLockLibrary.consentKey] === true;
+});
+let enabled = false;
+let revision = 0;
+let writes = Promise.resolve();
+
+function write(action) {
+  const operation = writes.then(action);
+  writes = operation.catch(() => {});
+  return operation;
+}
+
+async function notifyTabs() {
+  const tabs = await chrome.tabs.query({});
+  await Promise.allSettled(tabs.filter((tab) => tab.id !== undefined).map((tab) =>
+    chrome.tabs.sendMessage(tab.id, { type: "CROSSLOCK_STATE_CHANGED" }, { frameId: 0 })
+  ));
+}
+
+chrome.storage.session.onChanged.addListener(() => {
+  notifyTabs().catch(() => {});
+});
 
 async function fetchLibrary(url, errorLabel, options = {}) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const { signal, ...request } = options;
+  if (signal?.aborted) abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const deadline = setTimeout(abort, 15000);
   let response;
   try {
-    response = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
-  } catch {
-    throw new Error(`${errorLabel}. Check your network connection and try again.`);
-  }
-  if (!response.ok) throw new Error(`${errorLabel} (HTTP ${response.status}).`);
-  if (!response.headers.get("content-type")?.includes("application/json")) {
-    throw new Error(errorLabel);
-  }
-  try {
+    response = await fetch(url, { cache: "no-store", redirect: "error", ...request, signal: controller.signal });
+    if (!response.ok) throw new Error(`${errorLabel} (HTTP ${response.status}).`);
+    if (!response.headers.get("content-type")?.includes("application/json")) throw new Error(errorLabel);
     return await response.json();
   } catch {
-    throw new Error(errorLabel);
+    const status = response && !response.ok ? ` (HTTP ${response.status})` : "";
+    throw new Error(`${errorLabel}${status}.`);
+  } finally {
+    clearTimeout(deadline);
+    signal?.removeEventListener("abort", abort);
   }
 }
 
-async function syncSteamLibrary(apiKey, steamId) {
+async function syncSteamLibrary(apiKey, steamId, signal) {
   apiKey = typeof apiKey === "string" ? apiKey.trim() : "";
   steamId = typeof steamId === "string" ? steamId.trim() : "";
-  if (!apiKey || !steamId) {
-    throw new Error("Enter both your Steam Web API key and SteamID64.");
+  if (!/^[a-f0-9]{32}$/iu.test(apiKey) || !/^\d{17}$/u.test(steamId)) {
+    throw new Error("Enter a 32-character Steam Web API key and a 17-digit SteamID64.");
   }
 
   const url = new URL("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/");
   url.search = new URLSearchParams({
-    key: apiKey, steamid: steamId, include_appinfo: "1",
+    steamid: steamId, include_appinfo: "1",
     include_played_free_games: "1", format: "json"
   });
-  const payload = await fetchLibrary(url, "Steam request failed. Check your API key and SteamID64");
+  const payload = await fetchLibrary(url, "Steam request failed. Check your API key and SteamID64", {
+    credentials: "omit", headers: { "x-webapi-key": apiKey }, signal
+  });
   const owned = payload?.response;
   const rawGames = owned?.games ?? (owned?.game_count === 0 ? [] : null);
   if (!Array.isArray(rawGames)) {
     throw new Error("Your Steam library is unavailable. Check the visibility of your game details.");
   }
 
-  const games = rawGames
-    .filter((game) => typeof game?.name === "string" && game.name.trim())
-    .map((game) => ({ id: String(game.appid), title: game.name }));
-  return { games, settings: { steamApiKey: apiKey, steamId } };
+  return rawGames.map((game) => {
+    const id = CrossLockCatalog.id(game?.appid);
+    if (!id) throw new Error("The Steam library is incomplete. Try syncing again.");
+    const title = typeof game.name === "string" ? game.name.trim().slice(0, 256) : "";
+    return { id, title };
+  });
 }
 
-async function syncGogLibrary() {
-  const games = [];
-  let totalPages = 1;
-  for (let page = 1; page <= totalPages; page++) {
-    const url = `https://www.gog.com/account/getFilteredProducts?mediaType=1&page=${page}`;
-    const data = await fetchLibrary(
-      url, "GOG request failed. Check that you are signed in at www.gog.com", { credentials: "include" }
-    );
-    const rawPages = data?.totalPages;
-    const pages = typeof rawPages === "string" && /^\d+$/u.test(rawPages) ? Number(rawPages) : rawPages;
-    if (!Array.isArray(data?.products) || !Number.isSafeInteger(pages) || pages < 0 ||
-        (page > 1 && pages !== totalPages) || (pages === 0 && data.products.length)) {
-      throw new Error("The GOG library is incomplete. Try syncing again.");
-    }
-    totalPages = pages;
-    for (const item of data.products) {
-      if (CrossLockCatalog.id(item?.id) && typeof item.title === "string" && item.title.trim()) {
-        const slug = CrossLockCatalog.slug(item.slug) || CrossLockCatalog.slug(item.url);
-        games.push({ id: String(item.id), title: item.title, slug });
-      }
-    }
+function importGogLibrary(text, format) {
+  if (typeof text !== "string" || !text.trim() || text.length > 2000000 ||
+      new TextEncoder().encode(text).byteLength > 2000000) {
+    throw new Error("Paste or select a non-empty GOG list of up to 2 MB.");
   }
-  if (!games.length) {
-    const session = await fetchLibrary(
-      "https://www.gog.com/userData.json",
-      "Could not verify the GOG session",
-      { credentials: "include", cache: "no-store" }
-    );
-    if (session?.isLoggedIn !== true) {
-      throw new Error("Your GOG session is inactive. Sign in to GOG and try again.");
+  let rows;
+  const input = text.trim();
+  if (format === "json") {
+    try {
+      rows = JSON.parse(input);
+    } catch {
+      throw new Error("The GOG JSON file could not be read.");
     }
+  } else {
+    rows = input.split(/\r?\n/u).filter((line) => line.trim());
   }
-  return { games };
+  if (!Array.isArray(rows) || !rows.length || rows.length > MAX_LIBRARY_GAMES) {
+    throw new Error("Provide a list of 1 to 20,000 GOG games.");
+  }
+  const games = new Map();
+  for (const row of rows) {
+    const text = typeof row === "string" ? row : row?.title;
+    const title = typeof text === "string" ? text.trim() : "";
+    const id = CrossLockCatalog.id(row?.id);
+    const slug = CrossLockCatalog.slug(row?.slug);
+    if (!title || title.length > 256 || (row?.id !== undefined && !id) || (row?.slug !== undefined && !slug)) {
+      throw new Error("Each GOG entry needs a title of 1 to 256 characters and valid optional product identifiers.");
+    }
+    games.set(id || slug || title, { title, ...(id && { id }), ...(slug && { slug }) });
+  }
+  return [...games.values()];
+}
+
+function clearLibraries() {
+  revision++;
+  for (const controller of syncInProgress.values()) controller.abort();
+  syncInProgress.clear();
+  return chrome.storage.session.remove(libraryKeys);
 }
 
 async function sync(store, load) {
-  if (syncInProgress.has(store)) throw new Error("A sync is already in progress.");
-  syncInProgress.add(store);
+  if (syncInProgress.has(store)) throw new Error("A library update is already in progress.");
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), syncBudget);
+  const started = revision;
+  syncInProgress.set(store, controller);
   const [gamesKey, dateKey, failedKey] = CrossLockLibrary.storageKeys(store);
   try {
-    const { games, settings } = await load();
-    await chrome.storage.local.set({
-      ...settings, [gamesKey]: games, [dateKey]: Date.now(), [failedKey]: false
+    const games = await load(controller.signal);
+    if (games.length > MAX_LIBRARY_GAMES || new TextEncoder().encode(JSON.stringify(games)).byteLength > 4500000) {
+      throw new Error("This library is too large to keep in browser session memory.");
+    }
+    await write(async () => {
+      if (started !== revision || !enabled || controller.signal.aborted) {
+        throw new Error("The library update was cancelled or timed out.");
+      }
+      await chrome.storage.session.set({ [gamesKey]: games, [dateKey]: Date.now(), [failedKey]: false });
     });
     return { count: games.length };
   } catch (error) {
-    await chrome.storage.local.set({ [failedKey]: true });
+    await write(async () => {
+      if (started === revision && enabled) await chrome.storage.session.set({ [failedKey]: true });
+    });
     throw error;
   } finally {
-    syncInProgress.delete(store);
+    clearTimeout(deadline);
+    if (syncInProgress.get(store) === controller) syncInProgress.delete(store);
   }
 }
 
@@ -108,7 +164,7 @@ function getSteamPackage(packageId) {
     url.searchParams.set("packageids", packageId);
     const lookup = (async () => {
       try {
-        const response = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(4500) });
+        const response = await fetch(url, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(4500) });
         if (!response.ok) return null;
         const payload = (await response.json())?.[packageId];
         if (payload?.success !== true || !Array.isArray(payload.data?.apps)) return null;
@@ -154,34 +210,85 @@ async function checkOffer(store, offer, owned) {
   };
 }
 
-async function checkOffers(store, offers) {
-  if ((store !== "steam" && store !== "gog") || !Array.isArray(offers) || !offers.length ||
+async function checkOffers(store, offers, truncated) {
+  if (!Array.isArray(offers) || !offers.length || offers.length > MAX_OFFERS ||
       offers.some((offer) => typeof offer?.key !== "string" || offer.key.length > 200)) {
     throw new Error("Unrecognized offer.");
   }
   const oppositeStore = store === "steam" ? "gog" : "steam";
-  const data = await chrome.storage.local.get(CrossLockLibrary.storageKeys(oppositeStore));
-  const { status, games, lastSync } = CrossLockLibrary.snapshot(data, oppositeStore);
+  const started = revision;
+  const data = await chrome.storage.session.get(CrossLockLibrary.storageKeys(oppositeStore));
+  const { status, games, failed } = CrossLockLibrary.snapshot(data, oppositeStore);
+  if (status === "missing" || status === "failed") return { status };
   const owned = CrossLockCatalog.indexOwned(oppositeStore, games);
-  const results = await Promise.all(offers.slice(0, MAX_OFFERS).map((offer) => checkOffer(store, offer, owned)));
-  return { status, lastSync, results, truncated: offers.length > MAX_OFFERS };
+  const results = await Promise.all(offers.map((offer) => checkOffer(store, offer, owned)));
+  if (started !== revision || !enabled) throw new Error("The cart check was cancelled.");
+  return { status, failed, results, truncated };
 }
 
-async function handleMessage(message) {
+function storefrontSender(sender) {
+  if (sender.frameId !== 0 || !sender.tab || !sender.url) return null;
+  const url = new URL(sender.url);
+  if (url.origin === "https://store.steampowered.com" &&
+      /^\/(?:cart\/?$|(?:app|sub|bundle)\/\d+(?:\/|$))/u.test(url.pathname)) {
+    return "steam";
+  }
+  if (url.origin === "https://www.gog.com" &&
+      /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:checkout\/?$|game\/[a-z0-9][a-z0-9_-]*(?:\/|$))/iu.test(url.pathname)) {
+    return "gog";
+  }
+  return null;
+}
+
+async function handleMessage(message, sender) {
+  await ready;
+  if (sender.id !== chrome.runtime.id) throw new Error("Unrecognized sender.");
+  const popup = sender.url === chrome.runtime.getURL("popup.html");
+  const page = popup ? null : storefrontSender(sender);
+  if (!popup && !page) throw new Error("Unrecognized sender.");
+  if (message?.type === "GET_ACCESS") {
+    if (popup || !enabled) return { enabled };
+    const opposite = page === "steam" ? "gog" : "steam";
+    const keys = CrossLockLibrary.storageKeys(opposite);
+    const data = await chrome.storage.session.get(keys.slice(1));
+    return { enabled, hasLibrary: Number.isFinite(data[keys[1]]), failed: data[keys[2]] === true };
+  }
+  if (popup && message?.type === "SET_ACCESS") {
+    const requested = message.enabled === true;
+    await write(async () => {
+      if (!requested) {
+        enabled = false;
+        steamPackages.clear();
+        await chrome.storage.local.remove(CrossLockLibrary.consentKey);
+        await clearLibraries();
+      } else {
+        await chrome.storage.local.set({ [CrossLockLibrary.consentKey]: true });
+        enabled = true;
+      }
+    });
+    await notifyTabs();
+    return { enabled };
+  }
+  if (!enabled) throw new Error("Enable CrossLock in the extension popup first.");
+  if (page && message?.type === "CHECK_OFFERS") {
+    return checkOffers(page, message.offers, message.truncated === true);
+  }
+  if (!popup) throw new Error("Unrecognized message type.");
   switch (message?.type) {
     case "SYNC_STEAM":
-      return sync("steam", () => syncSteamLibrary(message.apiKey, message.steamId));
-    case "SYNC_GOG":
-      return sync("gog", syncGogLibrary);
-    case "CHECK_OFFERS":
-      return checkOffers(message.currentStore, message.offers);
+      return sync("steam", (signal) => syncSteamLibrary(message.apiKey, message.steamId, signal));
+    case "IMPORT_GOG":
+      return sync("gog", () => importGogLibrary(message.text, message.format));
+    case "CLEAR_LIBRARIES":
+      await write(clearLibraries);
+      return {};
     case "CHECK_TITLE": {
       const { currentStore, title } = message;
       if ((currentStore !== "steam" && currentStore !== "gog") || typeof title !== "string" || !title.trim()) {
         throw new Error("Unrecognized product page.");
       }
       const oppositeStore = currentStore === "steam" ? "gog" : "steam";
-      const data = await chrome.storage.local.get(CrossLockLibrary.storageKeys(oppositeStore));
+      const data = await chrome.storage.session.get(CrossLockLibrary.storageKeys(oppositeStore));
       const { status, games, lastSync } = CrossLockLibrary.snapshot(data, oppositeStore);
       return {
         oppositeStore, status, lastSync,
@@ -193,8 +300,8 @@ async function handleMessage(message) {
   }
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  handleMessage(message).then(
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  handleMessage(message, sender).then(
     (result) => sendResponse({ ok: true, ...result }),
     (error) => sendResponse({ ok: false, error: error.message || "The check failed." })
   );

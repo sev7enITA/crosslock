@@ -8,6 +8,10 @@
   const lockedControls = new Set();
   let active;
   let frame;
+  let enabled = false;
+  let hasLibrary = false;
+  let libraryFailed = false;
+  let accessRequest = 0;
 
   function readProduct() {
     const product = CrossLockCart.read(store, document, location.pathname)
@@ -25,7 +29,7 @@
 
   function shouldLock(key) {
     return active && !active.product.cart && !active.unlocked.has(key) &&
-      (!active.result || active.confirmed.has(key));
+      active.confirmed.has(key);
   }
 
   function syncControls() {
@@ -127,7 +131,7 @@
       return banner;
     }
 
-    const { status, lastSync, results = [], truncated } = state.result;
+    const { status, failed, results = [], truncated } = state.result;
     const available = status === "synced" || status === "stale";
     if (state.confirmed.size) {
       banner.classList.add("crosslock-match");
@@ -145,8 +149,12 @@
 
     const detail = document.createElement("p");
     detail.className = "crosslock-detail";
-    detail.textContent = CrossLockLibrary.describe(status, lastSync);
-    if (status === "missing") detail.textContent += " Open CrossLock to sync your library.";
+    if (status === "missing") detail.textContent = "Open CrossLock to load your library for this browser session.";
+    else if (status === "failed") detail.textContent = "The library could not be loaded.";
+    else if (status === "unavailable") detail.textContent = "Check unavailable. Reload the page or open CrossLock.";
+    else if (status === "stale") detail.textContent = failed
+      ? "The latest library update failed. Showing the previous snapshot."
+      : "This library snapshot is old. Update it before relying on the result.";
     if (truncated) detail.textContent += " Some offers were not checked.";
     if (state.product.partial) detail.textContent += " Some cart items could not be read.";
     banner.append(detail);
@@ -165,6 +173,10 @@
 
   function reset() {
     clearTimeout(active?.timer);
+    if (active) {
+      active.request.abort();
+      CrossLockCart.clearLookups();
+    }
     active?.banner?.remove();
     active = undefined;
   }
@@ -179,7 +191,8 @@
     state.timedOut = timedOut;
     state.result = response?.ok ? response : { status: "unavailable" };
     state.confirmed = new Set((state.result.results ?? [])
-      .filter((offer) => offer.matches.some((match) => match.evidence === "verified"))
+      .filter((offer) => state.result.status === "synced" && offer.complete &&
+        offer.matches.some((match) => match.evidence === "verified"))
       .map((offer) => offer.key));
     state.banner?.remove();
     state.banner = undefined;
@@ -187,13 +200,15 @@
   }
 
   function reconcile() {
+    if (!enabled) return;
     const product = readProduct();
     if (product?.fingerprint !== active?.product.fingerprint) reset();
     if (product && !active) {
-      const state = { product, unlocked: new Set(), confirmed: new Set() };
+      const state = { product, request: new AbortController(), unlocked: new Set(), confirmed: new Set() };
       active = state;
-      if (product.offers.length) {
-        state.timer = setTimeout(() => finish(state, undefined, true), product.cart ? 6500 : 3000);
+      if (!hasLibrary) state.result = { status: libraryFailed ? "failed" : "missing" };
+      else if (product.offers.length) {
+        state.timer = setTimeout(() => finish(state, undefined, true), product.cart ? 10500 : 6000);
         sendCheck(state);
       }
     }
@@ -212,12 +227,13 @@
   async function sendCheck(state) {
     let response;
     try {
+      const checkedOffers = state.product.offers.slice(0, 24);
       const offers = state.product.cart
-        ? await CrossLockCart.resolveOffers(store, state.product.offers)
-        : state.product.offers;
+        ? await CrossLockCart.resolveOffers(store, checkedOffers, state.request.signal)
+        : checkedOffers;
       if (state !== active) return;
       response = await chrome.runtime.sendMessage({
-        type: "CHECK_OFFERS", currentStore: store, offers
+        type: "CHECK_OFFERS", offers, truncated: checkedOffers.length < state.product.offers.length
       });
     } catch {
       // The service worker may be unavailable, for example after reloading the extension.
@@ -226,6 +242,7 @@
   }
 
   function guardPurchase(event) {
+    if (!enabled || !active) return;
     if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
     const control = event.type === "submit"
       ? (event.submitter?.matches(selector) && event.submitter) ||
@@ -252,23 +269,40 @@
     });
   }
 
-  const libraryKeys = CrossLockLibrary.storageKeys(oppositeStore);
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && libraryKeys.some((key) => key in changes)) {
-      reset();
-      reconcile();
-    }
-  });
   const observer = new MutationObserver(scheduleReconcile);
-  document.getElementById(BANNER_ID)?.remove();
-  observer.observe(document, {
-    childList: true, subtree: true, characterData: true,
-    attributes: true, attributeFilter: [
-      "class", "href", "id", "content", "selenium-id", "data-ds-bundle-data", "data-ds-bundleid",
-      "aria-labelledby", "menu-product", "event-context"
-    ]
+  async function refreshAccess() {
+    const request = ++accessRequest;
+    let response;
+    try {
+      response = await chrome.runtime.sendMessage({ type: "GET_ACCESS" });
+    } catch {
+      // The service worker can become unavailable after an extension reload.
+    }
+    if (request !== accessRequest) return;
+    const previouslyEnabled = enabled;
+    enabled = response?.ok === true && response.enabled === true;
+    hasLibrary = response?.hasLibrary === true;
+    libraryFailed = response?.failed === true;
+    reset();
+    if (!enabled) {
+      observer.disconnect();
+      if (previouslyEnabled) syncControls();
+      return;
+    }
+    document.getElementById(BANNER_ID)?.remove();
+    observer.observe(document, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: [
+        "class", "href", "id", "content", "selenium-id", "data-ds-bundle-data", "data-ds-bundleid",
+        "aria-labelledby", "menu-product", "event-context"
+      ]
+    });
+    reconcile();
+  }
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (sender.id === chrome.runtime.id && message?.type === "CROSSLOCK_STATE_CHANGED") refreshAccess();
   });
   window.addEventListener("popstate", reconcile);
   window.navigation?.addEventListener("currententrychange", reconcile);
-  reconcile();
+  refreshAccess();
 })();

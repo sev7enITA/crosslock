@@ -211,7 +211,7 @@ async function verifyLiveCart(context, worker, {
   try {
     // Populate only this disposable guest cart. Fixtures exercise the alert after the
     // synthetic libraries are restored. No checkout or payment control is clicked.
-    await worker.evaluate(() => chrome.storage.local.set({ steamGames: [], gogGames: [] }));
+    await worker.evaluate(() => chrome.storage.session.set({ steamGames: [], gogGames: [] }));
     await page.goto(productUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
     await page.locator(banner).getByText("No match in your saved", { exact: false }).waitFor();
     await page.getByRole("button", { name: /reject all|necessary only|only essential/i }).first()
@@ -244,7 +244,7 @@ async function seed(worker) {
   const steamGames = games.map(([id, , , title]) => ({ id, title }));
   const gogGames = games.map(([, id, slug, title]) => ({ id, slug, title }));
   await worker.evaluate(async ({ steamGames, gogGames }) => {
-    await chrome.storage.local.set({
+    await chrome.storage.session.set({
       steamGames, gogGames, steamLastSync: Date.now(), gogLastSync: Date.now(),
       steamSyncFailed: false, gogSyncFailed: false
     });
@@ -292,26 +292,35 @@ async function main() {
     const gogPage = await context.newPage();
     const popup = await context.newPage();
     await steamPage.goto(steam);
+    await gogPage.goto(gogCart);
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
     assert.equal(await popup.locator("html").getAttribute("lang"), "en");
     const logo = popup.locator('h1 img[src="icons/icon48.png"]');
     await logo.waitFor();
     assert.ok(await logo.evaluate((image) => image.complete && image.naturalWidth > 0));
-    await steamPage.locator(banner).getByText("Library has never been synced.", { exact: false }).waitFor();
+    assert.equal(await steamPage.locator(banner).count(), 0);
+    assert.equal(await gogPage.locator(banner).count(), 0);
+    await waitForLock(steamPage.locator("#buy"), false);
+    await popup.locator("#btn-enable").click();
+    await steamPage.locator(banner).getByText("Open CrossLock to load your library", { exact: false }).waitFor();
     await waitForLock(steamPage.locator("#buy"), false);
     await popup.locator("#manual-query").fill("CrossCode");
     await popup.locator("#btn-manual-check").click();
-    await popup.locator("#manual-result").getByText(/GOG · Library has never been synced/).waitFor();
+    await popup.locator("#manual-result").getByText(/GOG · No library is loaded/).waitFor();
 
+    await popup.locator("#gog-titles").fill("CrossCode");
+    await popup.locator("#btn-import-gog").click();
+    await popup.locator("#gog-count").getByText("1 game", { exact: true }).waitFor();
+    await steamPage.locator(banner).getByText("Possible overlap with your GOG library", { exact: false }).waitFor();
     await seed(worker);
     await popup.locator("#manual-result").getByText(/GOG · Same title in your library: CrossCode/).waitFor();
     await verifyFixture(steamPage, steam, "package:1001");
     await verifyFixture(gogPage, gog, "gog:crosslock_fixture");
 
-    await worker.evaluate(() => chrome.storage.local.set({ gogSyncFailed: true }));
-    await steamPage.locator(banner).getByText("Using the snapshot from", { exact: false }).waitFor();
-    await waitForLock(steamPage.locator("#buy"), true);
-    await worker.evaluate(() => chrome.storage.local.set({ gogGames: [], gogSyncFailed: false }));
+    await worker.evaluate(() => chrome.storage.session.set({ gogSyncFailed: true }));
+    await steamPage.locator(banner).getByText("Showing the previous snapshot", { exact: false }).waitFor();
+    await waitForLock(steamPage.locator("#buy"), false);
+    await worker.evaluate(() => chrome.storage.session.set({ gogGames: [], gogSyncFailed: false }));
     await steamPage.locator(banner).getByText("No match in your saved", { exact: false }).waitFor();
     await waitForLock(steamPage.locator("#buy"), false);
 
@@ -346,12 +355,20 @@ async function main() {
         store: "GOG", productUrl: "https://www.gog.com/en/game/crosscode",
         addButton: '[selenium-id="AddToCartButton"]', cartUrl: "https://www.gog.com/en/checkout/", opposite: "Steam"
       });
-      const saved = await worker.evaluate(() => chrome.storage.local.get(["gogGames", "gogLastSync"]));
-      await popup.locator("#btn-sync-gog").click();
-      await popup.locator("#gog-status").getByText("Using the snapshot from", { exact: false }).waitFor();
-      assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(["gogGames", "gogLastSync"])), saved);
-      console.log("PASS anonymous GOG sync reports failure and preserves the synthetic snapshot");
+
     }
+    await steamPage.goto(steam);
+    await waitForLock(steamPage.locator("#buy"), true);
+    await popup.locator("#btn-disable").click();
+    await steamPage.locator(banner).waitFor({ state: "detached" });
+    await gogPage.locator(banner).waitFor({ state: "detached" });
+    await waitForLock(steamPage.locator("#buy"), false);
+    const stored = await worker.evaluate(async () => ({
+      local: await chrome.storage.local.get(null),
+      session: await chrome.storage.session.get(null)
+    }));
+    assert.deepEqual(stored, { local: {}, session: {} });
+    console.log("PASS consent gates storefront checks; revocation clears session data and restores storefront controls");
   } finally {
     await context?.close();
     await rm(directory, { recursive: true, force: true });

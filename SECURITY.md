@@ -10,11 +10,12 @@ Use [GitHub Issues](https://github.com/sev7enITA/crosslock/issues) for ordinary 
 
 CrossLock is a Chromium Manifest V3 extension. Its privileged paths include the popup, extension-local storage, service worker message handlers, and requests to Steam and GOG. Treat storefront DOM, product metadata, imported catalog data, and upstream responses as untrusted input.
 
-- Keep the Steam API key and local library snapshots within the extension's intended storage and request flows. Send the Steam key only to the Steam API. Use GOG session credentials only for the corresponding GOG library requests.
+- Use the Steam API key only for the user-initiated HTTPS request to Steam. Keep library snapshots in trusted extension session memory and remove legacy disk-backed records on upgrade. GOG imports stay local and require no GOG account session.
+- Gate store-page reads on informed opt-in. Accept sync, import, and state changes from the trusted popup. Derive a storefront check’s store from the browser-provided sender URL.
 - Public offer and bundle metadata requests must omit cookies. Limit extension permissions and request destinations to the store features in use.
 - Render storefront data as text and validate it before using it. CrossLock may display a game title and match status in the storefront DOM, where other page code can read them.
 - Keep cart warnings advisory. CrossLock must leave cart items, payment controls, and transactions under the user's control.
 
 Reports are especially relevant when a web page or malformed store response can expose credentials or library data, execute code with extension privileges, or trigger unintended authenticated actions. Include any prerequisites that affect whether a user can be exposed.
 
-Local browser storage can be accessed by someone with control of the browser profile. See the [setup guide](docs/setup-and-use.md#data-used-by-crosslock) for data handling and the [GitHub Actions runs](https://github.com/sev7enITA/crosslock/actions) for the automated coverage.
+See the [privacy policy](PRIVACY.md) for data handling and the [GitHub Actions runs](https://github.com/sev7enITA/crosslock/actions) for automated coverage.
