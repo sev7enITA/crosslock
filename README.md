@@ -1,6 +1,8 @@
 # CrossLock
 
-Estensione browser Manifest V3 local-first e bidirezionale per prevenire acquisti duplicati tra **Steam** e **GOG**.
+Estensione browser Manifest V3 local-first e bidirezionale che avvisa di possibili acquisti duplicati tra **Steam** e **GOG**.
+
+La versione 1.0.0 ha limiti nel riconoscimento delle edizioni, nell’aggiornamento delle librerie e nella copertura del blocco di acquisto. L’[assessment tecnico](ASSESSMENT.md) documenta i casi verificati.
 
 ## Funzionamento
 
@@ -9,14 +11,14 @@ Estensione browser Manifest V3 local-first e bidirezionale per prevenire acquist
 3. Quando apri una pagina prodotto su **GOG**, confronta il titolo con la tua libreria **Steam**.
 4. Applica normalizzazione deterministica (rimozione simboli, conversione numeri romani, stripping dei suffissi di edizione) e fuzzy matching (distanza di Levenshtein + coefficiente Dice sui token) con due livelli di confidenza:
    - **Rosso (`CERTAIN`)**: corrispondenza normalizzata esatta.
-   - **Ambra (`LIKELY`)**: corrispondenza probabile o edizione differente.
-5. Inietta un banner ad alto contrasto sopra il box di acquisto e applica un **soft-lock** sui pulsanti di aggiunta al carrello, sbloccabile con spunta esplicita.
+   - **Ambra (`LIKELY`)**: somiglianza tra i titoli oltre la soglia del matcher.
+5. Inietta un banner sopra il box di acquisto e applica un **soft-lock** ai controlli individuati, sbloccabile con spunta esplicita.
 
 ## Privacy e architettura
 
 - Nessun backend remoto e nessuna telemetria.
 - Zero dipendenze esterne, nessuna fase di build.
-- Permessi strettamente limitati a `storage` e agli endpoint ufficiali di Steam e GOG.
+- Il manifest richiede `storage` e l’accesso agli host Steam e GOG indicati nel [manifest](manifest.json). La chiave Steam e le copie delle librerie vengono salvate nel profilo locale.
 
 ## Installazione nel browser (Chromium)
 
@@ -25,24 +27,6 @@ Estensione browser Manifest V3 local-first e bidirezionale per prevenire acquist
 3. Clicca **Carica estensione non pacchettizzata** e seleziona la cartella `crosslock/`.
 4. Apri il popup di CrossLock, sincronizza Steam (Web API Key + SteamID64) e GOG (con sessione browser attiva su `www.gog.com`).
 
-## Pubblicazione su Git
+## Versioni
 
-```bash
-cd crosslock
-git init -b main
-git add .
-git commit -m "feat: initial bidirectional Steam-GOG duplicate purchase guard (CrossLock v1.0.0)"
-```
-
-Con GitHub CLI (`gh`):
-
-```bash
-gh repo create crosslock \
-  --public \
-  --description "Bidirectional local-first browser extension to prevent duplicate game purchases across Steam and GOG." \
-  --source=. \
-  --remote=origin \
-  --push
-git tag -a v1.0.0 -m "CrossLock v1.0.0: bidirectional Steam <-> GOG guard"
-git push origin v1.0.0
-```
+Il tag [v1.0.0](https://github.com/sev7enITA/crosslock/tree/v1.0.0) identifica il sorgente della consegna iniziale. Il branch `main` include l’assessment.
