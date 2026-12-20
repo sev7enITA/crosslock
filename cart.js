@@ -5,7 +5,7 @@ const CrossLockCart = (() => {
   function isCart(store, pathname) {
     return store === "steam"
       ? /^\/cart\/?$/u.test(pathname)
-      : /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?checkout\/?$/iu.test(pathname);
+      : /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?checkout(?:\/[a-f0-9]{12})?\/?$/iu.test(pathname);
   }
 
   function storeProductLink(anchor, host, pattern) {

@@ -65,6 +65,17 @@ function json(data) {
   return new Response(JSON.stringify(data), { headers: { "content-type": "application/json" } });
 }
 
+test("GOG accepts the signed-in cart route and rejects other checkout pages", async () => {
+  const { send } = loadExtension();
+  const access = (path) => send({ type: "GET_ACCESS" }, {
+    ...storefrontSender("gog"), url: `https://www.gog.com${path}`
+  });
+  assert.equal((await access("/en/checkout/123456abcdef")).enabled, true);
+  assert.equal((await access("/checkout/123456abcdef/")).enabled, true);
+  assert.equal((await access("/en/checkout/123456abcdef/payment")).ok, false);
+  assert.equal((await access("/en/checkout/payment")).ok, false);
+});
+
 const matchingCases = [
   ["The Witcher III: Wild Hunt™", "The Witcher 3: Wild Hunt", "same-title"],
   ["Grim Fandango", "Grim Fandango Remastered", "related-version"],

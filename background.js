@@ -1,4 +1,4 @@
-importScripts("matcher.js", "library.js", "catalog-links.js", "catalog.js");
+importScripts("matcher.js", "library.js", "catalog-links.js", "catalog.js", "cart.js");
 
 const syncInProgress = new Map();
 const steamPackages = new Map();
@@ -302,11 +302,13 @@ function storefrontSender(sender) {
   if (sender.frameId !== 0 || !sender.tab || !sender.url) return null;
   const url = new URL(sender.url);
   if (url.origin === "https://store.steampowered.com" &&
-      /^\/(?:cart\/?$|(?:app|sub|bundle)\/[1-9]\d{0,9}(?:\/|$))/u.test(url.pathname)) {
+      (CrossLockCart.isCart("steam", url.pathname) ||
+        /^\/(?:app|sub|bundle)\/[1-9]\d{0,9}(?:\/|$)/u.test(url.pathname))) {
     return "steam";
   }
   if (url.origin === "https://www.gog.com" &&
-      /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:checkout\/?$|game\/[a-z0-9][a-z0-9_-]*(?:\/|$))/iu.test(url.pathname)) {
+      (CrossLockCart.isCart("gog", url.pathname) ||
+        /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?game\/[a-z0-9][a-z0-9_-]*(?:\/|$)/iu.test(url.pathname))) {
     return "gog";
   }
   return null;

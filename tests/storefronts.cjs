@@ -10,6 +10,7 @@ const steamBundle = "https://store.steampowered.com/bundle/101/CrossLockFixture/
 const gogBundle = "https://www.gog.com/en/game/crosslock_bundle";
 const steamCart = "https://store.steampowered.com/cart/?crosslock_fixture=1";
 const gogCart = "https://www.gog.com/en/checkout/?crosslock_fixture=1";
+const gogSignedInCart = "https://www.gog.com/en/checkout/123456abcdef";
 const gogUnknownSku = "https://www.gog.com/en/game/crosslock_unknown";
 const gogBundleMismatchCart = "https://www.gog.com/en/checkout/?crosslock_mismatched_bundle=1";
 const gogBundleCart = "https://www.gog.com/en/checkout/?crosslock_bundle_fixture=1";
@@ -109,6 +110,7 @@ const fixtures = {
     </coa-cart-section>
     </main>`
 };
+fixtures[gogSignedInCart] = fixtures[gogCart];
 
 async function verifyFixture(page, url) {
   await page.goto(url);
@@ -389,6 +391,7 @@ async function main() {
     console.log("PASS bundle fixtures: complete membership, verified overlaps, edition warning and offer isolation");
     await verifyCartFixture(steamPage, worker, steamCart, "#steam-cart-row", "GOG");
     await verifyCartFixture(gogPage, worker, gogCart, "#gog-cart-row", "Steam");
+    await verifyCartFixture(gogPage, worker, gogSignedInCart, "#gog-cart-row", "Steam");
     await gogPage.goto(gogUnknownSku);
     await alert(gogPage).getByText("Partial check", { exact: false }).waitFor();
     await gogPage.goto(gogBundleMismatchCart);
