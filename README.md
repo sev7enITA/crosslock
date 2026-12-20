@@ -28,7 +28,7 @@ L’estensione interviene sui controlli di acquisto riconosciuti delle schede pr
 1. Scarica ed estrai lo ZIP dalle [release GitHub](https://github.com/sev7enITA/crosslock/releases) oppure clona il repository.
 2. Apri `chrome://extensions` o `vivaldi://extensions` e attiva la **Modalità sviluppatore**.
 3. Clicca **Carica estensione non pacchettizzata** e seleziona la cartella contenente `manifest.json`.
-4. Apri il popup di CrossLock, sincronizza Steam (Web API Key + SteamID64) e GOG (con sessione browser attiva su `www.gog.com`).
+4. Apri il popup di CrossLock e segui la [guida per recuperare la chiave Steam, trovare lo SteamID64 e sincronizzare GOG](docs/steam-e-gog.md).
 
 ## Verifiche
 

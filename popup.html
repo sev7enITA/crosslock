@@ -72,6 +72,17 @@
       line-height: 1.4;
       color: #e2e8f0;
     }
+    .setup-help {
+      margin: 0 0 8px;
+      font-size: 12px;
+    }
+    .setup-help summary {
+      cursor: pointer;
+    }
+    .setup-help p {
+      margin: 6px 0 0;
+    }
+    .setup-help a { color: #7dd3fc; }
   </style>
 </head>
 <body>
@@ -82,8 +93,13 @@
       <span class="steam-accent">Libreria Steam</span>
       <span id="steam-count">0 giochi</span>
     </div>
-    <input id="steam-key" type="password" placeholder="Steam Web API Key" />
-    <input id="steam-id" type="text" placeholder="SteamID64 (es. 76561198...)" />
+    <details class="setup-help">
+      <summary>Dove trovare la chiave e lo SteamID64</summary>
+      <p>Apri la <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">pagina ufficiale della chiave Steam</a>. Copia la chiave esistente o completa la registrazione su Steam. Incollala solo qui.</p>
+      <p>Apri i <a href="https://store.steampowered.com/account/" target="_blank" rel="noopener noreferrer">dettagli dell’account Steam</a> e copia il numero Steam ID di 17 cifre.</p>
+    </details>
+    <input id="steam-key" type="password" placeholder="Steam Web API Key" aria-label="Steam Web API Key" autocomplete="off" />
+    <input id="steam-id" type="text" inputmode="numeric" placeholder="SteamID64 (17 cifre)" aria-label="SteamID64" />
     <button id="btn-sync-steam" class="btn-steam">Sincronizza Steam</button>
     <div id="steam-status" class="status" role="status">Lettura della libreria…</div>
   </div>
