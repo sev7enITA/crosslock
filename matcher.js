@@ -44,5 +44,5 @@ const CrossLockMatcher = (() => {
     return editionMatch;
   }
 
-  return { findBestMatch };
+  return { normalizeTitle, baseTitle, findBestMatch };
 })();

@@ -135,3 +135,89 @@ test("an ambiguous empty GOG library never erases a previous snapshot", async ()
   assert.equal(check.lastSync, 123);
   assert.equal(check.match.kind, "same-title");
 });
+
+test("known homonyms and different editions stay distinct in a GOG bundle", async () => {
+  const data = {
+    steamLastSync: 123,
+    steamGames: [
+      { id: "3970", title: "Prey" },
+      { id: "22300", title: "Fallout 3" },
+      { id: "377160", title: "Fallout 4" },
+      { id: "368340", title: "A localized title" }
+    ]
+  };
+  const { send } = loadExtension({ data });
+  const result = await send({
+    type: "CHECK_OFFERS", currentStore: "gog", offers: [{
+      key: "gog:fixture", kind: "bundle", complete: true, products: [
+        { id: "1158493447", slug: "prey", title: "Prey" },
+        { id: "1248282609", slug: "fallout_3_game_of_the_year_edition", title: "Fallout 3: Game of the Year Edition" },
+        { id: "1998527297", slug: "fallout_4_game_of_the_year_edition", title: "Fallout 4: Game of the Year Edition" },
+        { id: "1252295864", title: "CrossCode" }
+      ]
+    }]
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.results[0].checked, 4);
+  assert.equal(result.results[0].complete, true);
+  assert.equal(result.results[0].matches.map((match) => match.evidence).join(","), "edition,edition,verified");
+  assert.ok(result.results[0].matches.every((match) => match.title !== "Prey"));
+});
+
+test("curated numeric IDs work against legacy GOG snapshots; work-level pairs stay advisory", async () => {
+  const { send } = loadExtension({
+    data: {
+      gogLastSync: 123,
+      gogGames: [
+        { id: "1252295864", title: "CrossCode" },
+        { id: "9999999999", slug: "deponia_2_chaos_on_deponia", title: "Chaos auf Deponia" },
+        { id: "9999999998", title: "Unmapped Same Name" }
+      ]
+    }
+  });
+  const result = await send({ type: "CHECK_OFFERS", currentStore: "steam", offers: [
+    { key: "app:368340", products: [{ id: "368340", title: "CrossCode" }], complete: true },
+    { key: "app:220740", products: [{ id: "220740", title: "Chaos on Deponia" }], complete: true },
+    { key: "app:1500000", products: [{ id: "1500000", title: "Unmapped Same Name" }], complete: true }
+  ] });
+  assert.equal(result.results.map((offer) => offer.matches[0]?.evidence).join(","), "verified,catalog,title");
+});
+
+test("Steam package checks are scoped per offer and lookup failure leaves a partial result", async () => {
+  const requests = [];
+  const { send } = loadExtension({
+    data: { gogLastSync: 123, gogGames: [{ id: "1252295864", title: "CrossCode" }] },
+    fetch: async (url, options) => {
+      assert.equal(options.credentials, "omit");
+      const id = new URL(url).searchParams.get("packageids");
+      requests.push(id);
+      return json({ [id]: id === "1"
+        ? { success: true, data: { apps: [
+          { id: 368340, name: "CrossCode" }, { id: 10, name: "Other Game" }, { id: 368340, name: "CrossCode" }
+        ] } }
+        : { success: false } });
+    }
+  });
+  const result = await send({ type: "CHECK_OFFERS", currentStore: "steam", offers: [
+    { kind: "package", key: "package:1", packageId: "1" },
+    { kind: "package", key: "package:2", packageId: "2" }
+  ] });
+  assert.deepEqual(requests, ["1", "2"]);
+  assert.equal(result.results[0].checked, 2);
+  assert.equal(result.results[0].complete, true);
+  assert.equal(result.results[0].matches[0].evidence, "verified");
+  assert.equal(result.results[1].complete, false);
+  assert.equal(result.results[1].matches.length, 0);
+});
+
+test("GOG sync preserves product IDs and slugs from the library payload", async () => {
+  const data = {};
+  const { send } = loadExtension({ data, fetch: async () => json({
+    totalPages: 1, products: [
+      { id: 1252295864, title: "CrossCode", slug: "crosscode" },
+      { id: 1308320804, title: "Hollow Knight", url: "https://www.gog.com/en/game/hollow_knight" }
+    ]
+  }) });
+  assert.equal((await send({ type: "SYNC_GOG" })).count, 2);
+  assert.equal(data.gogGames.map((row) => row.slug).join(","), "crosscode,hollow_knight");
+});

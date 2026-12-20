@@ -1,6 +1,9 @@
-importScripts("matcher.js", "library.js");
+importScripts("matcher.js", "library.js", "catalog-links.js", "catalog.js");
 
 const syncInProgress = new Set();
+const steamPackages = new Map();
+const MAX_OFFERS = 24;
+const MAX_MEMBERS = 160;
 
 async function fetchLibrary(url, errorLabel, options = {}) {
   let response;
@@ -61,8 +64,9 @@ async function syncGogLibrary() {
     }
     totalPages = pages;
     for (const item of data.products) {
-      if (typeof item?.title === "string" && item.title.trim()) {
-        games.push({ id: String(item.id), title: item.title });
+      if (CrossLockCatalog.id(item?.id) && typeof item.title === "string" && item.title.trim()) {
+        const slug = CrossLockCatalog.slug(item.slug) || CrossLockCatalog.slug(item.url);
+        games.push({ id: String(item.id), title: item.title, slug });
       }
     }
   }
@@ -97,12 +101,80 @@ async function sync(store, load) {
   }
 }
 
+function getSteamPackage(packageId) {
+  if (!steamPackages.has(packageId)) {
+    if (steamPackages.size >= 80) steamPackages.delete(steamPackages.keys().next().value);
+    const url = new URL("https://store.steampowered.com/api/packagedetails");
+    url.searchParams.set("packageids", packageId);
+    const lookup = (async () => {
+      try {
+        const response = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(4500) });
+        if (!response.ok) return null;
+        const payload = (await response.json())?.[packageId];
+        if (payload?.success !== true || !Array.isArray(payload.data?.apps)) return null;
+        return { products: payload.data.apps.map((app) => ({ id: app?.id, title: app?.name })), label: payload.data.name };
+      } catch {
+        return null;
+      }
+    })();
+    steamPackages.set(packageId, lookup);
+    lookup.then((result) => {
+      if (!result && steamPackages.get(packageId) === lookup) steamPackages.delete(packageId);
+    });
+  }
+  return steamPackages.get(packageId);
+}
+
+async function checkOffer(store, offer, owned) {
+  const packageId = store === "steam" && CrossLockCatalog.id(offer.kind === "package" && offer.packageId);
+  const steamPackage = packageId ? await getSteamPackage(packageId) : null;
+  const members = steamPackage?.products ?? (Array.isArray(offer.products) ? offer.products : []);
+  const valid = new Map();
+  let validMembership = members.length > 0 && members.length <= MAX_MEMBERS;
+  for (const product of members.slice(0, MAX_MEMBERS)) {
+    const id = CrossLockCatalog.id(product?.id);
+    const slug = store === "gog" ? CrossLockCatalog.slug(product?.slug) : "";
+    if (!id && !slug) {
+      validMembership = false;
+      continue;
+    }
+    valid.set(id || slug, { id, slug, title: typeof product.title === "string" ? product.title.slice(0, 256) : "" });
+  }
+  const matches = [];
+  for (const product of valid.values()) {
+    const evidence = CrossLockCatalog.checkProduct(store, product, owned);
+    if (evidence) matches.push({ evidence, title: CrossLockCatalog.editionLabel(store, product) });
+  }
+  return {
+    key: offer.key,
+    label: String(steamPackage?.label || offer.label || "").slice(0, 256),
+    checked: valid.size,
+    complete: validMembership && Boolean(steamPackage || offer.complete === true),
+    matches
+  };
+}
+
+async function checkOffers(store, offers) {
+  if ((store !== "steam" && store !== "gog") || !Array.isArray(offers) || !offers.length ||
+      offers.some((offer) => typeof offer?.key !== "string" || offer.key.length > 200)) {
+    throw new Error("Offerta non riconosciuta.");
+  }
+  const oppositeStore = store === "steam" ? "gog" : "steam";
+  const data = await chrome.storage.local.get(CrossLockLibrary.storageKeys(oppositeStore));
+  const { status, games, lastSync } = CrossLockLibrary.snapshot(data, oppositeStore);
+  const owned = CrossLockCatalog.indexOwned(oppositeStore, games);
+  const results = await Promise.all(offers.slice(0, MAX_OFFERS).map((offer) => checkOffer(store, offer, owned)));
+  return { status, lastSync, results, truncated: offers.length > MAX_OFFERS };
+}
+
 async function handleMessage(message) {
   switch (message?.type) {
     case "SYNC_STEAM":
       return sync("steam", () => syncSteamLibrary(message.apiKey, message.steamId));
     case "SYNC_GOG":
       return sync("gog", syncGogLibrary);
+    case "CHECK_OFFERS":
+      return checkOffers(message.currentStore, message.offers);
     case "CHECK_TITLE": {
       const { currentStore, title } = message;
       if ((currentStore !== "steam" && currentStore !== "gog") || typeof title !== "string" || !title.trim()) {
