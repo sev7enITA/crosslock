@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "CrossLock: Steam <-> GOG",
-  "version": "1.0.0",
-  "description": "Bridge bidirezionale local-first per rilevare e bloccare acquisti duplicati tra Steam e GOG.",
+  "version": "1.0.1",
+  "minimum_chrome_version": "103",
+  "description": "Controlla le librerie Steam e GOG e avvisa di possibili acquisti duplicati.",
   "permissions": ["storage"],
   "host_permissions": [
     "https://api.steampowered.com/*",
-    "https://www.gog.com/*",
-    "https://embed.gog.com/*"
+    "https://www.gog.com/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -32,9 +32,9 @@
         "https://www.gog.com/*/game/*",
         "https://www.gog.com/game/*"
       ],
-      "js": ["matcher.js", "content.js"],
+      "js": ["library.js", "content.js"],
       "css": ["styles.css"],
-      "run_at": "document_idle"
+      "run_at": "document_start"
     }
   ]
 }

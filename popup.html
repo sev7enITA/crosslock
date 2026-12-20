@@ -85,7 +85,7 @@
     <input id="steam-key" type="password" placeholder="Steam Web API Key" />
     <input id="steam-id" type="text" placeholder="SteamID64 (es. 76561198...)" />
     <button id="btn-sync-steam" class="btn-steam">Sincronizza Steam</button>
-    <div id="steam-status" class="status">Mai sincronizzato</div>
+    <div id="steam-status" class="status" role="status">Lettura della libreria…</div>
   </div>
 
   <div class="card">
@@ -94,7 +94,7 @@
       <span id="gog-count">0 giochi</span>
     </div>
     <button id="btn-sync-gog" class="btn-gog">Sincronizza GOG (usa sessione browser)</button>
-    <div id="gog-status" class="status">Effettua prima il login su www.gog.com</div>
+    <div id="gog-status" class="status" role="status">Lettura della libreria…</div>
   </div>
 
   <div class="card">
@@ -103,10 +103,11 @@
     </div>
     <input id="manual-query" type="text" placeholder="Scrivi il titolo di un gioco..." />
     <button id="btn-manual-check" class="btn-search">Controlla su entrambi gli store</button>
-    <div id="manual-result" class="search-result"></div>
+    <div id="manual-result" class="search-result" role="status"></div>
   </div>
 
   <script src="matcher.js"></script>
+  <script src="library.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

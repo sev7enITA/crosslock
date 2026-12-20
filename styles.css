@@ -1,6 +1,7 @@
 .crosslock-banner {
   background: #0f172a;
   color: #f8fafc;
+  border: 1px solid #475569;
   border-radius: 8px;
   padding: 14px 16px;
   margin: 12px 0;
@@ -9,7 +10,7 @@
   z-index: 9999;
 }
 
-.crosslock-certain {
+.crosslock-match {
   border: 2px solid #ef4444;
   border-left: 6px solid #ef4444;
 }
@@ -19,20 +20,13 @@
   border-left: 6px solid #f59e0b;
 }
 
-.crosslock-header {
-  display: flex;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
 .crosslock-badge {
   font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin: 0 0 6px;
 }
 
-.crosslock-certain .crosslock-badge {
+.crosslock-match .crosslock-badge {
   color: #fca5a5;
 }
 
@@ -64,8 +58,8 @@
   cursor: pointer;
 }
 
-.crosslock-btn-locked {
-  pointer-events: none !important;
+[data-crosslock-locked] {
+  cursor: not-allowed !important;
   opacity: 0.38 !important;
   filter: grayscale(0.8) !important;
 }

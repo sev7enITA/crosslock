@@ -1,80 +1,99 @@
-function formatDate(ts) {
-  if (!ts) return "Mai sincronizzato";
-  return `Ultimo sync: ${new Date(ts).toLocaleString("it-IT")}`;
+const stores = ["steam", "gog"];
+const libraryKeys = stores.flatMap(CrossLockLibrary.storageKeys);
+const steamKey = document.getElementById("steam-key");
+const steamId = document.getElementById("steam-id");
+const queryField = document.getElementById("manual-query");
+const searchResult = document.getElementById("manual-result");
+const pending = new Set();
+const syncErrors = new Map();
+let checkedQuery = "";
+let revision = 0;
+
+function renderManualCheck(data) {
+  searchResult.replaceChildren();
+  if (!checkedQuery) return;
+  for (const store of stores) {
+    const { games, status, lastSync } = CrossLockLibrary.snapshot(data, store);
+    const match = CrossLockMatcher.findBestMatch(checkedQuery, games);
+    const storeName = CrossLockLibrary.stores[store].name;
+    const line = document.createElement("div");
+    let summary = "";
+    if (match?.kind === "same-title") {
+      summary = `Stesso titolo in libreria: ${match.matchedGame.title}. `;
+    } else if (match?.kind === "related-version") {
+      summary = `Possibile variante o edizione diversa: ${match.matchedGame.title}. `;
+    } else if (status === "synced" || status === "stale") {
+      summary = "Nessuna corrispondenza nella copia locale. ";
+    }
+    line.textContent = `${storeName} · ${summary}${CrossLockLibrary.describe(status, lastSync)}`;
+    searchResult.append(line);
+  }
 }
 
-async function refreshState() {
-  const data = await chrome.storage.local.get([
-    "steamGames",
-    "gogGames",
-    "steamLastSync",
-    "gogLastSync",
-    "steamApiKey",
-    "steamId"
-  ]);
-
-  document.getElementById("steam-count").textContent = `${(data.steamGames || []).length} giochi`;
-  document.getElementById("gog-count").textContent = `${(data.gogGames || []).length} giochi`;
-  document.getElementById("steam-status").textContent = formatDate(data.steamLastSync);
-  document.getElementById("gog-status").textContent = formatDate(data.gogLastSync);
-
-  if (data.steamApiKey) document.getElementById("steam-key").value = data.steamApiKey;
-  if (data.steamId) document.getElementById("steam-id").value = data.steamId;
+async function refreshState({ loadCredentials = false } = {}) {
+  const requestedRevision = ++revision;
+  try {
+    const data = await chrome.storage.local.get([...libraryKeys, "steamApiKey", "steamId"]);
+    if (requestedRevision !== revision) return;
+    for (const store of stores) {
+      const { games, status, lastSync } = CrossLockLibrary.snapshot(data, store);
+      document.getElementById(`${store}-count`).textContent = lastSync ? `${games.length} giochi` : "";
+      const message = CrossLockLibrary.describe(status, lastSync);
+      const syncError = syncErrors.get(store);
+      document.getElementById(`${store}-status`).textContent = pending.has(store)
+        ? "Sincronizzazione in corso…"
+        : syncError ? `${syncError} ${message}` : message;
+    }
+    if (loadCredentials && !steamKey.value && !steamId.value) {
+      steamKey.value = data.steamApiKey ?? "";
+      steamId.value = data.steamId ?? "";
+    }
+    renderManualCheck(data);
+  } catch {
+    if (requestedRevision !== revision) return;
+    for (const store of stores) {
+      document.getElementById(`${store}-status`).textContent = "Libreria locale non disponibile.";
+    }
+    searchResult.textContent = checkedQuery ? "Verifica non disponibile." : "";
+  }
 }
 
-document.getElementById("btn-sync-steam").addEventListener("click", () => {
-  const apiKey = document.getElementById("steam-key").value;
-  const steamId = document.getElementById("steam-id").value;
-  const statusEl = document.getElementById("steam-status");
-  statusEl.textContent = "Sincronizzazione Steam in corso...";
+for (const store of stores) {
+  const button = document.getElementById(`btn-sync-${store}`);
+  button.addEventListener("click", async () => {
+    const message = store === "steam"
+      ? { type: "SYNC_STEAM", apiKey: steamKey.value, steamId: steamId.value }
+      : { type: "SYNC_GOG" };
 
-  chrome.runtime.sendMessage({ type: "SYNC_STEAM", apiKey, steamId }, (res) => {
-    if (res && res.ok) {
-      statusEl.textContent = `Completato: ${res.count} giochi indicizzati.`;
+    button.disabled = true;
+    pending.add(store);
+    syncErrors.delete(store);
+    document.getElementById(`${store}-status`).textContent = "Sincronizzazione in corso…";
+    try {
+      const response = await chrome.runtime.sendMessage(message);
+      if (!response?.ok) syncErrors.set(store, response?.error ?? "Sincronizzazione non disponibile.");
+    } catch {
+      syncErrors.set(store, "Sincronizzazione non disponibile.");
+    } finally {
+      button.disabled = false;
+      pending.delete(store);
       refreshState();
-    } else {
-      statusEl.textContent = `Errore: ${res ? res.error : "nessuna risposta"}`;
     }
   });
+}
+
+queryField.addEventListener("input", () => {
+  checkedQuery = "";
+  searchResult.replaceChildren();
 });
 
-document.getElementById("btn-sync-gog").addEventListener("click", () => {
-  const statusEl = document.getElementById("gog-status");
-  statusEl.textContent = "Sincronizzazione GOG in corso...";
-
-  chrome.runtime.sendMessage({ type: "SYNC_GOG" }, (res) => {
-    if (res && res.ok) {
-      statusEl.textContent = `Completato: ${res.count} giochi indicizzati.`;
-      refreshState();
-    } else {
-      statusEl.textContent = `Errore: ${res ? res.error : "nessuna risposta"}`;
-    }
-  });
+document.getElementById("btn-manual-check").addEventListener("click", () => {
+  checkedQuery = queryField.value.trim();
+  refreshState();
 });
 
-document.getElementById("btn-manual-check").addEventListener("click", async () => {
-  const query = document.getElementById("manual-query").value.trim();
-  const out = document.getElementById("manual-result");
-  if (!query) return;
-
-  const data = await chrome.storage.local.get(["steamGames", "gogGames"]);
-  const steamMatch = CrossLockMatcher.findBestMatch(query, data.steamGames || []);
-  const gogMatch = CrossLockMatcher.findBestMatch(query, data.gogGames || []);
-
-  const lines = [];
-  if (steamMatch) {
-    lines.push(`Steam [${steamMatch.confidence}]: ${steamMatch.matchedGame.title}`);
-  } else {
-    lines.push("Steam: non trovato");
-  }
-
-  if (gogMatch) {
-    lines.push(`GOG [${gogMatch.confidence}]: ${gogMatch.matchedGame.title}`);
-  } else {
-    lines.push("GOG: non trovato");
-  }
-
-  out.textContent = lines.join(" | ");
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && libraryKeys.some((key) => key in changes)) refreshState();
 });
 
-refreshState();
+refreshState({ loadCredentials: true });
