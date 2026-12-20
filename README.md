@@ -1,48 +1,49 @@
+<p><img src="icons/icon128.png" width="72" height="72" alt="CrossLock logo"></p>
+
 # CrossLock
 
-Estensione browser Manifest V3 local-first e bidirezionale che avvisa di possibili acquisti duplicati tra **Steam** e **GOG**.
+[![CI checks](https://github.com/sev7enITA/crosslock/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/checks.yml)
+[![Browser QA](https://github.com/sev7enITA/crosslock/actions/workflows/browser-qa.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/browser-qa.yml)
+[![Security](https://github.com/sev7enITA/crosslock/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/security.yml)
 
-## Funzionamento
+CrossLock is a local-first browser extension that checks Steam and GOG carts for possible duplicate purchases across the two stores.
 
-1. Sincronizza la libreria Steam tramite Steam Web API (`IPlayerService/GetOwnedGames/v1`) e quella GOG tramite la sessione browser autenticata su `www.gog.com`. Le copie restano in `chrome.storage.local`.
-2. Sulla scheda Steam o GOG, CrossLock controlla i prodotti inclusi in ciascuna offerta rispetto alla libreria dell’altro store. Verifica anche le pagine bundle e pacchetto di Steam e le schede bundle GOG che pubblicano l’elenco dei componenti.
-3. Le coppie di ID verificate permettono di individuare lo stesso prodotto. Per ogni offerta con un doppione verificato, la spunta consente di proseguire all’acquisto con mouse e tastiera. Due offerte sulla stessa scheda hanno conferme indipendenti.
-4. Collegamenti a livello di gioco, edizioni correlate e coincidenze di titolo generano avvisi. Quando mancano dati sulla composizione, il banner segnala una verifica parziale. Il banner indica anche la data e lo stato della copia locale.
+[GitHub Wiki](https://github.com/sev7enITA/crosslock/wiki) · [Setup and use guide](docs/setup-and-use.md) · [Published releases](https://github.com/sev7enITA/crosslock/releases) · [Setup in Italian](docs/steam-e-gog.md)
 
-L’estensione interviene sui controlli di acquisto riconosciuti delle schede prodotto. Per i bundle conta i prodotti identificati dagli store, inclusi eventuali componenti come DLC e colonne sonore. Un avviso indica sovrapposizioni di catalogo e lascia all’utente la valutazione di prezzo, licenze e contenuti. La libreria Steam dipende dalla visibilità dei dettagli di gioco. [Documentazione Steamworks](https://partner.steamgames.com/doc/webapi/iplayerservice#GetOwnedGames).
+The `main` branch contains the **1.2.0 development source** with cart alerts. The latest packaged release is **1.1.0**, which checks product and bundle pages.
 
-## Mappa del catalogo
+## How it works
 
-- [catalog.js](catalog.js) contiene le coppie AppID Steam ↔ ID numerico GOG verificate sui record pubblici dei due store. Distingue, per esempio, *Prey* (2006) da *Prey* (2017) e *Fallout 3* da *Fallout 3: Game of the Year Edition*. [Prey 2006](https://steamdb.info/app/3970/), [Prey 2017 su Steam](https://store.steampowered.com/app/480490/Prey/), [Fallout 3 GOTY su GOG](https://www.gog.com/en/game/fallout_3_game_of_the_year_edition).
-- [catalog-links.js](catalog-links.js) contiene 5.679 collegamenti univoci per gioco estratti il 20 dicembre 2026 da Wikidata. Il percorso GOG collega il record di catalogo alla scheda, mentre la libreria conserva anche l’ID numerico. I collegamenti Wikidata supportano gli avvisi sulle edizioni. Si aggiornano con `python3 scripts/refresh-catalog.py`. [Proprietà Steam](https://www.wikidata.org/wiki/Property:P1733), [proprietà GOG](https://www.wikidata.org/wiki/Property:P2725), [licenza CC0](https://www.wikidata.org/wiki/Wikidata:Licensing).
-- Se la mappa è incompleta, il confronto Unicode dei titoli resta disponibile come indizio. Su Steam CrossLock legge i dati del bundle dalla scheda e usa l’endpoint pubblico dei pacchetti per verificare le singole offerte. Su GOG legge i componenti dichiarati dalla scheda. [Esempio Steam](https://store.steampowered.com/bundle/74256/Infinite_Alliance/), [esempio GOG](https://www.gog.com/en/game/fallout_franchise_bundle).
+1. Sync your Steam library using a Steam Web API key and SteamID64. Sync GOG using the GOG session in the same Chrome or Vivaldi profile.
+2. Add a game and open the store’s cart. Look for **CrossLock cart check** above the cart items. If the GOG cart contains a game you own on Steam, the panel names the game under **Items already in your Steam library**. In the Steam cart, it does the same for your GOG library. You can see the alert on the cart page with the extension popup closed.
+3. On supported storefront pages, a verified ID match also temporarily locks that offer’s purchase control until you review the match. The checkout decision stays with you. Bundle checks depend on the component information available from the store.
 
-## Privacy e architettura
+Title matches, work-level catalog links, and possible edition differences are advisory. A partial check or a missing warning leaves the result inconclusive. Check your libraries before paying. [How to interpret alerts and understand the risks](docs/setup-and-use.md#limits-and-preparation-before-buying).
 
-- Nessun backend remoto e nessuna telemetria.
-- Zero dipendenze esterne, nessuna fase di build.
-- Il manifest richiede `storage` e l’accesso agli host Steam e GOG indicati nel [manifest](manifest.json). La chiave Steam e le copie delle librerie vengono salvate nel profilo locale. Le richieste ai pacchetti Steam sono pubbliche e inviate senza cookie. La mappa Wikidata è inclusa nell’estensione.
+## Catalog mapping
 
-## Installazione nel browser (Chromium)
+- [catalog.js](catalog.js) contains verified Steam AppID–GOG product ID pairs. The curated pairs distinguish products such as *Prey* (2006) and *Prey* (2017), or *Fallout 3* and its Game of the Year Edition. [Prey (2006)](https://steamdb.info/app/3970/), [Prey (2017)](https://store.steampowered.com/app/480490/Prey/), [Fallout 3 GOTY on GOG](https://www.gog.com/en/game/fallout_3_game_of_the_year_edition).
+- [catalog-links.js](catalog-links.js) contains 5,679 unique work-level links from Wikidata, retrieved on 20 December 2026. Run `python3 scripts/refresh-catalog.py` to refresh it. The links help flag possible overlap between editions. [Steam property](https://www.wikidata.org/wiki/Property:P1733), [GOG property](https://www.wikidata.org/wiki/Property:P2725), [CC0 data license](https://www.wikidata.org/wiki/Wikidata:Licensing).
+- CrossLock reads bundle contents exposed by the storefront and checks individual components where available. [Steam bundle example](https://store.steampowered.com/bundle/74256/Infinite_Alliance/), [GOG bundle example](https://www.gog.com/en/game/fallout_franchise_bundle).
 
-1. Scarica ed estrai lo ZIP dalle [release GitHub](https://github.com/sev7enITA/crosslock/releases) oppure clona il repository.
-2. Apri `chrome://extensions` o `vivaldi://extensions` e attiva la **Modalità sviluppatore**.
-3. Clicca **Carica estensione non pacchettizzata** e seleziona la cartella contenente `manifest.json`.
-4. Apri il popup di CrossLock e segui la [guida per recuperare la chiave Steam, trovare lo SteamID64 e sincronizzare GOG](docs/steam-e-gog.md).
+## Privacy and license
 
-## Verifiche
+CrossLock runs in your browser and uses its local extension storage for your Steam key, SteamID64, and the last synced library snapshots. It uses store endpoints directly, with no project-operated backend. The storefront metadata requests for checking packages and bundles omit cookies. See [data handling, purchase risks, and liability](docs/setup-and-use.md#data-used-by-crosslock) and the [MIT License](LICENSE).
+
+## Quality and security checks
+
+GitHub Actions checks JavaScript syntax and library/matching tests, exercises the extension in Chromium against Steam and GOG fixtures, and runs CodeQL plus an npm audit of the development dependencies. The browser checks use temporary profiles and synthetic libraries.
 
 ```bash
-node --test tests/libraries.test.cjs
-npm install --no-save --no-package-lock playwright
+npm ci
+npm test
 npx playwright install chromium
-node tests/storefronts.cjs
-node tests/storefronts.cjs --live
+npm run test:browser
 ```
 
-Il primo comando usa cataloghi sintetici e risposte simulate. Il test Chromium usa un profilo temporaneo e pulsanti di prova per esercitare il blocco e lo sblocco. L’opzione `--live` verifica in sola lettura prodotti, bundle e pacchetti pubblici, oltre al rifiuto della sincronizzazione GOG senza sessione. Il collaudo con account reali si esegue dal popup usando una chiave Steam valida e una sessione GOG nello stesso profilo browser.
+Run `npm run test:browser -- --live` to also check public listings and disposable guest carts. See the [security policy](SECURITY.md) for private vulnerability reporting.
 
-## Versioni
+## Previous versions
 
-Il tag [v1.0.0](https://github.com/sev7enITA/crosslock/tree/v1.0.0) identifica il sorgente della consegna iniziale.
-La [versione 1.0.1](https://github.com/sev7enITA/crosslock/releases/tag/v1.0.1) corregge i quattro rilievi prioritari dell’[assessment iniziale](ASSESSMENT.md).
+- [1.1.0](https://github.com/sev7enITA/crosslock/releases/tag/v1.1.0) added verified product IDs and bundle checks on storefront pages.
+- [1.0.1](https://github.com/sev7enITA/crosslock/releases/tag/v1.0.1) addressed the four priority findings in the [original assessment](ASSESSMENT.md).

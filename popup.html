@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>CrossLock</title>
@@ -86,39 +86,39 @@
   </style>
 </head>
 <body>
-  <h1>CrossLock: Steam &lt;-&gt; GOG</h1>
+  <h1><img src="icons/icon48.png" width="32" height="32" alt="" />CrossLock</h1>
 
   <div class="card">
     <div class="card-title">
-      <span class="steam-accent">Libreria Steam</span>
-      <span id="steam-count">0 giochi</span>
+      <span class="steam-accent">Steam library</span>
+      <span id="steam-count">0 games</span>
     </div>
     <details class="setup-help">
-      <summary>Dove trovare la chiave e lo SteamID64</summary>
-      <p>Apri la <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">pagina ufficiale della chiave Steam</a>. Copia la chiave esistente o completa la registrazione su Steam. Incollala solo qui.</p>
-      <p>Apri i <a href="https://store.steampowered.com/account/" target="_blank" rel="noopener noreferrer">dettagli dell’account Steam</a> e copia il numero Steam ID di 17 cifre.</p>
+      <summary>Where to find your Steam key and SteamID64</summary>
+      <p>Open the <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">official Steam Web API key page</a>. Copy your existing key or complete registration on Steam. Paste the key only into this popup.</p>
+      <p>Open your <a href="https://store.steampowered.com/account/" target="_blank" rel="noopener noreferrer">Steam account details</a> and copy your 17-digit Steam ID.</p>
     </details>
     <input id="steam-key" type="password" placeholder="Steam Web API Key" aria-label="Steam Web API Key" autocomplete="off" />
-    <input id="steam-id" type="text" inputmode="numeric" placeholder="SteamID64 (17 cifre)" aria-label="SteamID64" />
-    <button id="btn-sync-steam" class="btn-steam">Sincronizza Steam</button>
-    <div id="steam-status" class="status" role="status">Lettura della libreria…</div>
+    <input id="steam-id" type="text" inputmode="numeric" placeholder="SteamID64 (17 digits)" aria-label="SteamID64" />
+    <button id="btn-sync-steam" class="btn-steam">Sync Steam</button>
+    <div id="steam-status" class="status" role="status">Reading library…</div>
   </div>
 
   <div class="card">
     <div class="card-title">
-      <span class="gog-accent">Libreria GOG</span>
-      <span id="gog-count">0 giochi</span>
+      <span class="gog-accent">GOG library</span>
+      <span id="gog-count">0 games</span>
     </div>
-    <button id="btn-sync-gog" class="btn-gog">Sincronizza GOG (usa sessione browser)</button>
-    <div id="gog-status" class="status" role="status">Lettura della libreria…</div>
+    <button id="btn-sync-gog" class="btn-gog">Sync GOG (uses your browser session)</button>
+    <div id="gog-status" class="status" role="status">Reading library…</div>
   </div>
 
   <div class="card">
     <div class="card-title">
-      <span class="amber-accent">Verifica manuale istantanea</span>
+      <span class="amber-accent">Manual title check</span>
     </div>
-    <input id="manual-query" type="text" placeholder="Scrivi il titolo di un gioco..." />
-    <button id="btn-manual-check" class="btn-search">Controlla su entrambi gli store</button>
+    <input id="manual-query" type="text" placeholder="Enter a game title" />
+    <button id="btn-manual-check" class="btn-search">Check both libraries</button>
     <div id="manual-result" class="search-result" role="status"></div>
   </div>
 

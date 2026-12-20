@@ -95,7 +95,7 @@ const CrossLockStorefront = (() => {
         const label = control?.closest(".game_area_purchase_game")?.querySelector("h1")?.textContent.trim();
         offers.push({
           key, kind, packageId: offerId,
-          label: label || (key === primaryKey ? title : `Offerta #${offerId}`)
+          label: label || (key === primaryKey ? title : `Offer #${offerId}`)
         });
       } else {
         offers.push({ key, kind, label: title, products: [{ id, title }], complete: true });
@@ -143,5 +143,5 @@ const CrossLockStorefront = (() => {
     return store === "steam" ? steamProduct(document, pathname) : gogProduct(document, pathname);
   }
 
-  return { purchaseSelector, read, steamOfferKey };
+  return { purchaseSelector, read, readSteamBundle, steamOfferKey };
 })();

@@ -10,9 +10,10 @@
   let frame;
 
   function readProduct() {
-    const product = CrossLockStorefront.read(store, document, location.pathname);
+    const product = CrossLockCart.read(store, document, location.pathname)
+      || CrossLockStorefront.read(store, document, location.pathname);
     if (!product) return null;
-    product.fingerprint = JSON.stringify([product.key, product.offers]);
+    product.fingerprint = JSON.stringify([product.key, product.empty, product.partial, product.offers]);
     return product;
   }
 
@@ -23,7 +24,7 @@
   }
 
   function shouldLock(key) {
-    return active && !active.unlocked.has(key) &&
+    return active && !active.product.cart && !active.unlocked.has(key) &&
       (!active.result || active.confirmed.has(key));
   }
 
@@ -53,10 +54,10 @@
   }
 
   const evidenceLabels = {
-    verified: "Stesso prodotto verificato",
-    edition: "Possibile edizione diversa",
-    catalog: "Stesso gioco indicato dal catalogo, edizione da verificare",
-    title: "Titolo coincidente, identità da verificare"
+    verified: "Verified product match",
+    edition: "Possible different edition",
+    catalog: "Catalog match, edition unverified",
+    title: "Title match, product identity unverified"
   };
 
   function renderOffer(state, result) {
@@ -64,13 +65,14 @@
     row.className = "crosslock-offer";
     row.dataset.crosslockOffer = result.key;
     const label = document.createElement("strong");
-    label.textContent = result.label || "Offerta";
+    label.textContent = result.label || "Offer";
     const count = document.createElement("p");
+    const checkedLabel = `${result.checked} ${result.checked === 1 ? "product" : "products"} checked`;
     count.textContent = result.complete
-      ? `${result.checked} prodotti controllati`
+      ? checkedLabel
       : result.checked
-        ? `${result.checked} prodotti controllati. Composizione incompleta.`
-        : "Composizione dell’offerta non verificabile.";
+        ? `${checkedLabel}. Some offer contents are unknown.`
+        : "Offer contents could not be verified.";
     row.append(label, count);
 
     if (result.matches.length) {
@@ -83,7 +85,7 @@
       row.append(items);
     }
 
-    if (state.confirmed.has(result.key)) {
+    if (!state.product.cart && state.confirmed.has(result.key)) {
       const unlockRow = document.createElement("label");
       unlockRow.className = "crosslock-unlock-row";
       const checkbox = document.createElement("input");
@@ -96,7 +98,7 @@
         else state.unlocked.delete(result.key);
         syncControls();
       });
-      unlockRow.append(checkbox, "Ho verificato i prodotti e voglio acquistare questa offerta.");
+      unlockRow.append(checkbox, "I reviewed the items and want to buy this offer.");
       row.append(unlockRow);
     }
     return row;
@@ -111,9 +113,17 @@
     header.className = "crosslock-badge";
     header.setAttribute("role", "status");
     banner.append(header);
+    const contextLabel = state.product.cart ? "CrossLock cart check" : "CrossLock";
+
+    if (state.product.cart && !state.product.offers.length) {
+      header.textContent = state.product.empty
+        ? "CrossLock cart check · Your cart is empty"
+        : "CrossLock cart check · No cart items could be read yet";
+      return banner;
+    }
 
     if (!state.result) {
-      header.textContent = `CrossLock · Verifica offerte nella libreria ${otherLibrary} in corso`;
+      header.textContent = `${contextLabel} · Checking items against your ${otherLibrary} library`;
       return banner;
     }
 
@@ -121,29 +131,33 @@
     const available = status === "synced" || status === "stale";
     if (state.confirmed.size) {
       banner.classList.add("crosslock-match");
-      header.textContent = `CrossLock · Prodotti già presenti nella libreria ${otherLibrary}`;
+      header.textContent = `${contextLabel} · Items already in your ${otherLibrary} library`;
     } else if (results.some((offer) => offer.matches.length)) {
       banner.classList.add("crosslock-likely");
-      header.textContent = `CrossLock · Possibile sovrapposizione con ${otherLibrary}`;
+      header.textContent = `${contextLabel} · Possible overlap with your ${otherLibrary} library`;
     } else if (!available) {
-      header.textContent = `CrossLock · Libreria ${otherLibrary} non verificata`;
-    } else if (truncated || results.some((offer) => !offer.complete)) {
-      header.textContent = `CrossLock · Verifica parziale rispetto a ${otherLibrary}`;
+      header.textContent = `${contextLabel} · Could not check your ${otherLibrary} library`;
+    } else if (truncated || state.product.partial || results.some((offer) => !offer.complete)) {
+      header.textContent = `${contextLabel} · Partial check against your ${otherLibrary} library`;
     } else {
-      header.textContent = `CrossLock · Nessuna corrispondenza nella copia ${otherLibrary}`;
+      header.textContent = `${contextLabel} · No match in your saved ${otherLibrary} library`;
     }
 
     const detail = document.createElement("p");
     detail.className = "crosslock-detail";
     detail.textContent = CrossLockLibrary.describe(status, lastSync);
-    if (status === "missing") detail.textContent += " Apri CrossLock per sincronizzarla.";
-    if (truncated) detail.textContent += " Alcune offerte non sono state controllate.";
+    if (status === "missing") detail.textContent += " Open CrossLock to sync your library.";
+    if (truncated) detail.textContent += " Some offers were not checked.";
+    if (state.product.partial) detail.textContent += " Some cart items could not be read.";
     banner.append(detail);
 
-    if (available && results.length) {
+    const visibleResults = state.product.cart
+      ? results.filter((offer) => offer.matches.length || !offer.complete)
+      : results;
+    if (available && visibleResults.length) {
       const rows = document.createElement("ul");
       rows.className = "crosslock-offers";
-      for (const offer of results) rows.append(renderOffer(state, offer));
+      for (const offer of visibleResults) rows.append(renderOffer(state, offer));
       banner.append(rows);
     }
     return banner;
@@ -178,8 +192,10 @@
     if (product && !active) {
       const state = { product, unlocked: new Set(), confirmed: new Set() };
       active = state;
-      state.timer = setTimeout(() => finish(state, undefined, true), 3000);
-      sendCheck(state);
+      if (product.offers.length) {
+        state.timer = setTimeout(() => finish(state, undefined, true), product.cart ? 6500 : 3000);
+        sendCheck(state);
+      }
     }
     if (active && product.mount?.isConnected) {
       active.banner ??= renderBanner(active);
@@ -196,8 +212,12 @@
   async function sendCheck(state) {
     let response;
     try {
+      const offers = state.product.cart
+        ? await CrossLockCart.resolveOffers(store, state.product.offers)
+        : state.product.offers;
+      if (state !== active) return;
       response = await chrome.runtime.sendMessage({
-        type: "CHECK_OFFERS", currentStore: store, offers: state.product.offers
+        type: "CHECK_OFFERS", currentStore: store, offers
       });
     } catch {
       // The service worker may be unavailable, for example after reloading the extension.
@@ -243,7 +263,10 @@
   document.getElementById(BANNER_ID)?.remove();
   observer.observe(document, {
     childList: true, subtree: true, characterData: true,
-    attributes: true, attributeFilter: ["class", "href", "id", "content", "selenium-id", "data-ds-bundle-data", "data-ds-bundleid"]
+    attributes: true, attributeFilter: [
+      "class", "href", "id", "content", "selenium-id", "data-ds-bundle-data", "data-ds-bundleid",
+      "aria-labelledby", "menu-product", "event-context"
+    ]
   });
   window.addEventListener("popstate", reconcile);
   window.navigation?.addEventListener("currententrychange", reconcile);
