@@ -34,7 +34,7 @@ CrossLock is an independent project. Check ownership and edition details before 
 ## Reviewer steps
 
 1. Use a disposable Chrome profile. Open a supported store page before enabling CrossLock and confirm that the page has no CrossLock alert. Open the popup, read the disclosure, and select **Enable store checks**.
-2. Select **Import GOG library** after pasting a known game, such as `CrossCode`. Use the JSON format in the [setup guide](setup-and-use.md#import-your-gog-library) for a product ID match. Add that game to a Steam cart and confirm that the alert appears above the items.
+2. Select **Import GOG library** after pasting a known game, such as `CrossCode`. Use the JSON format in the [setup guide](setup-and-use.md#3-import-your-gog-library) for a product ID match. Add that game to a Steam cart and confirm that the alert appears above the items.
 3. Use a dedicated test Steam account and an approved test key. Sync the library, then add a title from it to a GOG cart. Confirm that the panel shows the Steam match and native checkout controls remain available. Do not complete a purchase.
 4. Turn off checks in the popup. Confirm both libraries clear and the alerts disappear from open tabs.
 
@@ -45,3 +45,7 @@ Keep any reviewer credential handoff in the Dashboard’s private **Test instruc
 - Run `npm test`, `npm run test:browser`, and `npm run package:store` from the exact candidate commit.
 - Upload the runtime ZIP from `output` with `manifest.json` at its root. Use the supplied 128 px CrossLock icon and screenshots of the actual extension with sample data. [Package requirements](https://developer.chrome.com/docs/webstore/prepare) · [Listing assets](https://developer.chrome.com/docs/webstore/cws-dashboard-listing)
 - Complete the Developer Dashboard privacy and store listing fields. Submission requires an eligible developer account and two-step verification. [Submission workflow](https://developer.chrome.com/docs/webstore/publish) · [Two-step verification](https://developer.chrome.com/docs/webstore/program-policies/two-step-verification)
+
+## Permission request for GOG
+
+> We maintain CrossLock, an independent open-source Chromium extension that warns users about duplicate purchases across Steam and GOG. Users provide their GOG library as a local list. The extension adds an advisory banner to supported GOG product and cart pages and may request public GOG product metadata without cookies to identify bundle contents. It does not access the GOG account library or send GOG session cookies for these lookups. We are preparing distribution through the Chrome Web Store. Does GOG permit these storefront interactions under section 11.1 of the User Agreement, or is there an approved integration process we should use?

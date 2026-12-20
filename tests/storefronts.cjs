@@ -312,6 +312,12 @@ async function main() {
     await popup.locator("#btn-import-gog").click();
     await popup.locator("#gog-count").getByText("1 game", { exact: true }).waitFor();
     await steamPage.locator(banner).getByText("Possible overlap with your GOG library", { exact: false }).waitFor();
+    await popup.locator("#gog-file").setInputFiles({
+      name: "gog-test.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify([{ id: "1252295864", title: "CrossCode", slug: "crosscode" }]))
+    });
+    await popup.locator("#btn-import-gog").click();
+    await steamPage.locator(banner).getByText("CrossCode · Verified product match", { exact: true }).waitFor();
     await seed(worker);
     await popup.locator("#manual-result").getByText(/GOG · Same title in your library: CrossCode/).waitFor();
     await verifyFixture(steamPage, steam, "package:1001");
