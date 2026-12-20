@@ -222,11 +222,19 @@ async function verifyLiveCart(context, worker, {
     await alert(page).getByText("No match in your saved", { exact: false }).waitFor();
     await page.getByRole("button", { name: /reject all|necessary only|only essential/i }).first()
       .click({ timeout: 1800 }).catch(() => {});
-    await page.locator(addButton).filter({ visible: true }).first().click();
+    const add = page.locator(addButton).filter({ visible: true }).first();
     if (store === "Steam") {
+      await add.click();
       await page.getByText("Added to your cart!", { exact: true }).waitFor();
     } else {
-      await page.locator('[selenium-id="CheckoutButton"]').filter({ visible: true }).first().waitFor();
+      const [added] = await Promise.all([
+        page.waitForResponse((response) =>
+          new URL(response.url()).pathname.startsWith("/cart/add/") && response.ok()
+        ),
+        add.click()
+      ]);
+      await added.finished();
+      await page.locator('.cart-button--in-cart[selenium-id="CheckoutButton"]').filter({ visible: true }).first().waitFor();
     }
     await seed(worker);
     await page.goto(cartUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
@@ -426,7 +434,7 @@ async function main() {
       });
       await verifyLiveCart(context, worker, {
         store: "GOG", productUrl: "https://www.gog.com/en/game/crosscode",
-        addButton: '[selenium-id="AddToCartButton"]', cartUrl: "https://www.gog.com/en/checkout/", opposite: "Steam"
+        addButton: '[selenium-id="AddToCartButton"]', cartUrl: "https://www.gog.com/checkout", opposite: "Steam"
       });
 
     }
