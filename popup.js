@@ -21,7 +21,7 @@ function renderManualCheck(data) {
   searchResult.replaceChildren();
   if (!checkedQuery) return;
   for (const store of stores) {
-    const { games, status, lastSync, failed } = CrossLockLibrary.snapshot(data, store);
+    const { games, status, lastSync } = CrossLockLibrary.snapshot(data, store);
     const match = CrossLockMatcher.findBestMatch(checkedQuery, games);
     const storeName = CrossLockLibrary.stores[store].name;
     const line = document.createElement("div");
@@ -33,7 +33,7 @@ function renderManualCheck(data) {
     } else if (status === "synced" || status === "stale") {
       summary = "No match in the saved library. ";
     }
-    line.textContent = `${storeName} · ${summary}${CrossLockLibrary.describe(status, lastSync, failed)}`;
+    line.textContent = `${storeName} · ${summary}${CrossLockLibrary.describe(status, lastSync)}`;
     searchResult.append(line);
   }
 }
@@ -45,10 +45,10 @@ async function refreshState() {
     const data = await chrome.storage.session.get(libraryKeys);
     if (requestedRevision !== revision) return;
     for (const store of stores) {
-      const { games, status, lastSync, failed } = CrossLockLibrary.snapshot(data, store);
+      const { games, status, lastSync } = CrossLockLibrary.snapshot(data, store);
       document.getElementById(`${store}-count`).textContent = lastSync
         ? `${games.length} ${games.length === 1 ? "game" : "games"}` : "";
-      const message = CrossLockLibrary.describe(status, lastSync, failed);
+      const message = CrossLockLibrary.describe(status, lastSync);
       const syncError = syncErrors.get(store);
       document.getElementById(`${store}-status`).textContent = pending.has(store)
         ? "Sync in progress…"
@@ -77,7 +77,7 @@ function showAccess(granted) {
   disableButton.hidden = !granted;
   libraryControls.hidden = !granted;
   privacyStatus.textContent = granted
-    ? "Checks are enabled. Reload your libraries after restarting the browser."
+    ? "Checks are enabled. Reload libraries after 24 hours or a browser restart."
     : "Store checks are off.";
   if (granted) refreshState();
 }
@@ -133,8 +133,10 @@ for (const store of stores) {
     try {
       if (store === "steam") {
         const apiKey = steamKey.value;
+        const id = steamId.value;
         steamKey.value = "";
-        await send({ type: "SYNC_STEAM", apiKey, steamId: steamId.value });
+        steamId.value = "";
+        await send({ type: "SYNC_STEAM", apiKey, steamId: id });
       } else {
         const requestedRevision = accessRevision;
         const file = gogFile.files[0];

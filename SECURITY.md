@@ -13,8 +13,8 @@ CrossLock is a Chromium Manifest V3 extension. Its privileged paths include the 
 - Use the Steam API key only for the user-initiated HTTPS request to Steam. Keep library snapshots in trusted extension session memory and remove legacy disk-backed records on upgrade. GOG imports stay local and require no GOG account session.
 - Gate store-page reads on informed opt-in. Accept sync, import, and state changes from the trusted popup. Derive a storefront check’s store from the browser-provided sender URL.
 - Public offer and bundle metadata requests must omit cookies. Limit extension permissions and request destinations to the store features in use.
-- Render storefront data as text and validate it before using it. CrossLock may display a game title and match status in the storefront DOM, where other page code can read them.
-- Keep cart warnings advisory. CrossLock must leave cart items, payment controls, and transactions under the user's control.
+- Render storefront data as text and validate it before using it. Render the result inside the extension-owned frame. Keep the storefront-visible frame attributes and dimensions independent of the result. Never relay result data over page messaging or write it to the storefront DOM.
+- Keep cart and product warnings advisory. CrossLock must leave cart items, payment controls, and transactions under the user's control.
 
 Reports are especially relevant when a web page or malformed store response can expose credentials or library data, execute code with extension privileges, or trigger unintended authenticated actions. Include any prerequisites that affect whether a user can be exposed.
 

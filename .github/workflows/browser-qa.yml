@@ -3,6 +3,7 @@ name: Browser QA
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,4 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - name: Test the packaged extension
+        run: |
+          npm run package:store
+          unzip -q output/crosslock-*-chrome-web-store.zip -d "$RUNNER_TEMP/crosslock-extension"
+          CROSSLOCK_TEST_EXTENSION="$RUNNER_TEMP/crosslock-extension" npm run test:browser

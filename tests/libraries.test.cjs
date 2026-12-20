@@ -26,18 +26,26 @@ function storageArea(data) {
 }
 
 function loadExtension({
-  data = {}, local = { crossLockConsentV1: true },
+  data = {}, local = { crossLockConsentV2: true },
   fetch = async () => { throw new Error("Unexpected request"); }
 } = {}) {
+  const alarms = new Map();
   let listener;
+  let alarmListener;
   const context = vm.createContext({
     AbortController, AbortSignal, clearTimeout, setTimeout, TextEncoder, URL, URLSearchParams, fetch,
     chrome: {
       runtime: {
         id: extensionId, getURL: (path) => `chrome-extension://${extensionId}/${path}`,
-        onMessage: { addListener: (callback) => { listener = callback; } }
+        onMessage: { addListener: (callback) => { listener = callback; } },
+        onConnect: { addListener: () => {} }
       },
       tabs: { query: async () => [] },
+      alarms: {
+        create: async (name, { when }) => alarms.set(name, when),
+        clear: async (name) => alarms.delete(name),
+        onAlarm: { addListener: (callback) => { alarmListener = callback; } }
+      },
       storage: { local: storageArea(local), session: storageArea(data) }
     }
   });
@@ -45,6 +53,8 @@ function loadExtension({
   context.importScripts = (...files) => files.forEach(load);
   load("background.js");
   return {
+    alarms,
+    fireAlarm: (name) => alarmListener({ name }),
     matcher: vm.runInContext("CrossLockMatcher", context),
     send: (message, sender = message.type === "CHECK_OFFERS" ? storefrontSender(message.currentStore) : popupSender) =>
       new Promise((resolve) => listener(message, sender, resolve))
@@ -126,7 +136,7 @@ test("consent gates checks and sync, legacy plaintext data is removed, and Steam
   assert.equal((await send(sync)).count, 1);
   assert.equal(requests[0].searchParams.has("key"), false);
   assert.equal(requests[0].searchParams.get("steamid"), testId);
-  assert.deepEqual(local, { crossLockConsentV1: true });
+  assert.deepEqual(local, { crossLockConsentV2: true });
   assert.deepEqual(Object.keys(data).sort(), ["steamGames", "steamLastSync", "steamSyncFailed"]);
   const mismatched = await send({
     type: "CHECK_OFFERS", currentStore: "steam", offers: [{
@@ -189,7 +199,7 @@ test("clearing libraries keeps access enabled and drops the loaded titles", asyn
 
 test("known homonyms and different editions stay distinct in a GOG bundle", async () => {
   const data = {
-    steamLastSync: 123,
+    steamLastSync: Date.now(),
     steamGames: [
       { id: "3970", title: "Prey" },
       { id: "22300", title: "Fallout 3" },
@@ -218,7 +228,7 @@ test("known homonyms and different editions stay distinct in a GOG bundle", asyn
 test("curated numeric IDs work against legacy GOG snapshots; work-level pairs stay advisory", async () => {
   const { send } = loadExtension({
     data: {
-      gogLastSync: 123,
+      gogLastSync: Date.now(),
       gogGames: [
         { id: "1252295864", title: "CrossCode" },
         { id: "9999999999", slug: "deponia_2_chaos_on_deponia", title: "Chaos auf Deponia" },
@@ -237,7 +247,7 @@ test("curated numeric IDs work against legacy GOG snapshots; work-level pairs st
 test("Steam package checks are scoped per offer and lookup failure leaves a partial result", async () => {
   const requests = [];
   const { send } = loadExtension({
-    data: { gogLastSync: 123, gogGames: [{ id: "1252295864", title: "CrossCode" }] },
+    data: { gogLastSync: Date.now(), gogGames: [{ id: "1252295864", title: "CrossCode" }] },
     fetch: async (url, options) => {
       assert.equal(options.credentials, "omit");
       const id = new URL(url).searchParams.get("packageids");
@@ -275,4 +285,42 @@ test("GOG JSON import preserves optional product IDs, slugs, and edition-specifi
     offers: [{ key: "app:368340", products: [{ id: "368340", title: "CrossCode" }], complete: true }]
   });
   assert.equal(result.results[0].matches[0].evidence, "verified");
+});
+
+test("expired snapshots are erased when the extension worker starts", async () => {
+  const data = {
+    steamGames: [{ id: "368340", title: "CrossCode" }],
+    steamLastSync: Date.now() - 48 * 60 * 60 * 1000, steamSyncFailed: true
+  };
+  const { send, alarms } = loadExtension({ data });
+  const result = await send({ type: "CHECK_TITLE", currentStore: "gog", title: "CrossCode" });
+  assert.equal(result.status, "missing");
+  assert.equal(result.match, null);
+  assert.deepEqual(data, {});
+  assert.equal(alarms.size, 0);
+});
+
+test("clearing a library also cancels a pending public package lookup", async () => {
+  const data = { gogGames: [{ id: "1252295864", title: "CrossCode" }], gogLastSync: Date.now() };
+  let lookupStarted;
+  let lookupSignal;
+  const started = new Promise((resolve) => { lookupStarted = resolve; });
+  const { send } = loadExtension({
+    data, fetch: (_url, { signal }) => {
+      lookupSignal = signal;
+      lookupStarted();
+      return new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    }
+  });
+  const pending = send({
+    type: "CHECK_OFFERS", currentStore: "steam",
+    offers: [{ key: "package:1001", kind: "package", packageId: "1001" }]
+  });
+  await started;
+  assert.equal((await send({ type: "CLEAR_LIBRARIES" })).ok, true);
+  assert.equal(lookupSignal.aborted, true);
+  assert.equal((await pending).ok, false);
+  assert.deepEqual(data, {});
 });

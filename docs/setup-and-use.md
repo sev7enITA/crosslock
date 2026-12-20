@@ -13,7 +13,7 @@ This guide covers the **CrossLock 1.3.0 candidate**, which compares supported St
 ## 2. Connect Steam
 
 1. Sign in to the Steam account you want to check. Open the [official Steam Web API Key page](https://steamcommunity.com/dev/apikey).
-2. If Steam shows your user key, copy it. If Steam shows a registration form, enter the domain associated with your use, read the terms, and complete any confirmation Steam requests. For local use, the Steam Community suggests trying `localhost` if the form accepts it. [Steamworks user-key guide](https://partner.steamgames.com/doc/webapi_overview/auth#user_keys), [Steam Community discussion](https://steamcommunity.com/discussions/forum/7/3203747342913178526/).
+2. If Steam shows your user key, copy it. If Steam shows a registration form, enter the domain associated with your use, read the terms, and complete any confirmation Steam requests. Use an existing key only in accordance with Valve’s terms. [Steamworks user-key guide](https://partner.steamgames.com/doc/webapi_overview/auth#user_keys).
 3. Open [Steam Account Details](https://store.steampowered.com/account/) and copy the **17-digit Steam ID** shown under your account name. If your Steam Community profile address uses `/profiles/`, the number after that path is also your SteamID64. [Steam Support](https://help.steampowered.com/en/faqs/view/2816-BE67-5B69-0FEC).
 4. Open CrossLock. Paste the key into **Steam Web API Key** and the account number into **SteamID64**. Click **Sync Steam for this session** and look for the game count and **Last synced** time.
 
@@ -23,7 +23,7 @@ Enter the key only in your own CrossLock popup. Keep it out of chats, shared fil
 
 1. Prepare a list of your GOG game titles. Paste one title per line into the popup or select a local TXT file with the same format.
 2. Click **Import GOG library**. Confirm that the game count matches your list. A list of titles produces advisory matches. A local JSON array can add a known GOG product ID and slug to support more precise matching.
-3. Update your lists after buying, refunding, or changing accounts. Load them again after restarting the browser. If a library update fails, CrossLock can use the previous session snapshot and shows its age.
+3. Update your lists after buying, refunding, or changing accounts. Load them again after 24 hours or a browser restart. If a library update fails, CrossLock can use the previous snapshot until that snapshot expires.
 
 Example JSON file
 
@@ -45,7 +45,7 @@ For example, if you own *CrossCode* on Steam and add it to your GOG cart, open t
 
 ### Check before adding to the cart
 
-On a supported product, package, or bundle page, CrossLock can flag a duplicate before you add it. A verified product match temporarily locks that offer’s purchase control. Review the offer and select its confirmation checkbox if you want to proceed. In the shopping cart, CrossLock displays warnings and leaves the store’s payment controls available.
+On a supported product, package, or bundle page, CrossLock can flag a duplicate before you add it. Review the advisory panel, then use the store’s own purchase controls when you are ready.
 
 ## Limits and preparation before buying
 
@@ -55,7 +55,7 @@ On a supported product, package, or bundle page, CrossLock can flag a duplicate 
 
 ## Data used by CrossLock
 
-CrossLock sends your key and SteamID64 directly to Steam when you sync. It handles your GOG list on your device and keeps both libraries in extension session memory. The popup lets you clear them or turn off checks and clear the associated data. Store pages can read the warning rendered in their page. For the full data flow and retention rules, see the [privacy policy](../PRIVACY.md).
+CrossLock sends your key and SteamID64 directly to Steam when you sync. It handles your GOG list on your device and keeps both libraries in extension session memory. The popup lets you clear them or turn off checks and clear the associated data. The warning is visible to you inside an extension-owned panel. Store scripts cannot read its text or match details. For the full data flow and retention rules, see the [privacy policy](../PRIVACY.md).
 
 ## Responsibility and liability
 

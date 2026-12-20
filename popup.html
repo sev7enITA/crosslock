@@ -93,8 +93,9 @@
 
   <div class="card" id="privacy-controls">
     <div class="card-title">Cart and product checks</div>
-    <p>CrossLock reads game titles and product IDs on supported Steam and GOG product and cart pages to check for duplicate purchases. Store pages can read the match shown in their CrossLock alert.</p>
-    <p>Steam receives your key and SteamID64 only when you sync. You provide your GOG list yourself. Both libraries stay in browser session memory. <a href="https://github.com/sev7enITA/crosslock/wiki/Privacy-Policy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
+    <p>After you enable checks, CrossLock reads game titles and product IDs on supported Steam and GOG listings and carts. The result appears in a CrossLock panel that store scripts cannot read.</p>
+    <p>When checking an offer or bundle, CrossLock may send the listing or package ID to that store for public catalog details. These requests omit cookies. Steam receives your key and SteamID64 only when you sync. Your GOG import stays on your device. Library snapshots last up to 24 hours within this browser session.</p>
+    <p><a href="https://github.com/sev7enITA/crosslock/wiki/Privacy-Policy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
     <button id="btn-enable" class="btn-steam" disabled>Enable store checks</button>
     <button id="btn-disable" class="btn-search" hidden>Turn off checks and clear libraries</button>
     <div id="privacy-status" class="status" role="status">Reading preferences…</div>

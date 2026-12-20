@@ -131,7 +131,7 @@ const CrossLockCart = (() => {
           const url = new URL(listing, location.origin);
           if (url.origin !== location.origin) return null;
           const response = await fetch(url, {
-            credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal
+            credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer", signal
           });
           if (!response.ok || new URL(response.url).origin !== location.origin) return null;
           const page = document.createElement("template");
@@ -158,10 +158,9 @@ const CrossLockCart = (() => {
     if (store === "steam") {
       return { ...offer, complete: listing.complete, products: listing.products };
     }
-    if (listing.kind === "bundle") return { ...offer, ...listing, key: offer.key };
-    const listed = listing.products[0];
-    const cartProduct = offer.products[0];
-    if (!listed?.id || (cartProduct.id && String(listed.id) !== String(cartProduct.id))) return offer;
+    const cartId = offer.products[0]?.id;
+    if (cartId && listing.parentId !== String(cartId)) return offer;
+    if (!listing.parentId) return { ...offer, ...listing, key: offer.key, complete: false };
     return { ...offer, ...listing, key: offer.key };
   }
 

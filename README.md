@@ -14,9 +14,9 @@ This source tree contains the **1.3.0 Chrome Web Store candidate**. The latest p
 
 ## How it works
 
-1. Enable store checks in the popup. Sync Steam using a Steam Web API key and SteamID64, then import your GOG titles. The two snapshots last for the current browser session.
+1. Enable store checks in the popup. Sync Steam using a Steam Web API key and SteamID64, then import your GOG titles. The snapshots expire after 24 hours or when the browser session ends, whichever comes first.
 2. Add a game and open the store’s cart. Look for **CrossLock cart check** above the cart items. If the GOG cart contains a game you own on Steam, the panel names the game under **Items already in your Steam library**. In the Steam cart, it does the same for your GOG library. You can see the alert on the cart page with the extension popup closed.
-3. On supported storefront pages, a verified ID match also temporarily locks that offer’s purchase control until you review the match. The checkout decision stays with you. Bundle checks depend on the component information available from the store.
+3. The alert also appears on supported product pages. CrossLock leaves purchase and checkout controls available. Bundle checks depend on the component information available from the store.
 
 Title matches, work-level catalog links, and possible edition differences are advisory. A partial check or a missing warning leaves the result inconclusive. Check your libraries before paying. [How to interpret alerts and understand the risks](docs/setup-and-use.md#limits-and-preparation-before-buying).
 
@@ -28,7 +28,7 @@ Title matches, work-level catalog links, and possible edition differences are ad
 
 ## Privacy and license
 
-CrossLock keeps your libraries in browser session memory. It sends your Steam key and SteamID64 directly to Steam when you sync and processes your GOG import on your device. The storefront metadata requests for checking packages and bundles omit cookies. See the [privacy policy](PRIVACY.md), [purchase risks and liability](docs/setup-and-use.md#responsibility-and-liability), and the [MIT License](LICENSE).
+CrossLock keeps your libraries in browser session memory and shows match details inside an extension-owned panel. It sends your Steam key and SteamID64 directly to Steam when you sync and processes your GOG import on your device. The storefront metadata requests for checking packages and bundles omit cookies. See the [privacy policy](PRIVACY.md), [purchase risks and liability](docs/setup-and-use.md#responsibility-and-liability), and the [MIT License](LICENSE).
 
 ## Quality and security checks
 

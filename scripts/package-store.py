@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_FILES = (
     "manifest.json", "background.js", "cart.js", "catalog-links.js", "catalog.js",
     "content.js", "library.js", "matcher.js", "popup.html", "popup.js",
-    "storefront.js", "styles.css", "icons/icon16.png", "icons/icon48.png",
+    "storefront.js", "styles.css", "notice.html", "notice.js", "notice.css", "icons/icon16.png", "icons/icon48.png",
     "icons/icon128.png", "LICENSE",
 )
 
@@ -21,6 +21,7 @@ def build():
     manifest_files = {
         manifest["background"]["service_worker"], action["default_popup"],
         *manifest["icons"].values(), *action["default_icon"].values(),
+        *(path for resource in manifest["web_accessible_resources"] for path in resource["resources"]),
         *(path for script in content_scripts for path in script["js"] + script["css"]),
     }
     if manifest["manifest_version"] != 3 or not manifest_files.issubset(RUNTIME_FILES):

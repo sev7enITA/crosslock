@@ -1,5 +1,5 @@
 const CrossLockLibrary = (() => {
-  const consentKey = "crossLockConsentV1";
+  const consentKey = "crossLockConsentV2";
   const maxSnapshotAge = 24 * 60 * 60 * 1000;
   const stores = {
     steam: { name: "Steam", games: "steamGames", lastSync: "steamLastSync", failed: "steamSyncFailed" },
@@ -16,23 +16,21 @@ const CrossLockLibrary = (() => {
     const games = data[gamesKey];
     const lastSync = data[dateKey];
     const failed = data[failedKey] === true;
-    if (!Array.isArray(games) || !Number.isFinite(lastSync) || lastSync <= 0) {
+    if (!Array.isArray(games) || !Number.isFinite(lastSync) || lastSync <= 0 ||
+        Date.now() >= lastSync + maxSnapshotAge) {
       return { status: failed ? "failed" : "missing", games: [], lastSync: null };
     }
-    const expired = Date.now() - lastSync >= maxSnapshotAge;
-    return { status: failed || expired ? "stale" : "synced", games, lastSync, failed };
+    return { status: failed ? "stale" : "synced", games, lastSync, failed };
   }
 
-  function describe(status, lastSync, failed = false) {
+  function describe(status, lastSync) {
     if (status === "missing") return "No library is loaded for this browser session.";
     if (status === "failed") return "Sync failed. No library snapshot is available.";
     if (status === "unavailable") return "Check unavailable. Reload the page or open CrossLock.";
     const date = new Date(lastSync).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
-    if (status === "stale") return failed
-      ? `Sync failed. Using the snapshot from ${date}.`
-      : `This library snapshot is old. Using the snapshot from ${date}.`;
+    if (status === "stale") return `Sync failed. Using the snapshot from ${date}.`;
     return `Last synced: ${date}.`;
   }
 
-  return { consentKey, stores, storageKeys, snapshot, describe };
+  return { consentKey, maxSnapshotAge, stores, storageKeys, snapshot, describe };
 })();
