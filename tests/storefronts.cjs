@@ -187,6 +187,10 @@ async function verifyCartFixture(page, url, heading, oppositeStore) {
   const notice = page.locator(banner);
   await notice.getByText(`Items already in your ${oppositeStore} library`, { exact: false }).waitFor();
   await notice.getByText("CrossCode · Verified product match", { exact: true }).waitFor();
+  assert.ok(await notice.evaluate((panel, rowSelector) => {
+    const row = document.querySelector(rowSelector);
+    return row && (panel.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }, heading), "the alert appears before the matching cart row");
   assert.equal(await notice.getByText("Hollow Knight", { exact: false }).count(), 0);
   assert.equal(await notice.getByRole("checkbox").count(), 0);
   await page.locator("#next").click();

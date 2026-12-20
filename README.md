@@ -2,14 +2,20 @@
 
 # CrossLock
 
+[![CI checks](https://github.com/sev7enITA/crosslock/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/checks.yml)
+[![Browser QA](https://github.com/sev7enITA/crosslock/actions/workflows/browser-qa.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/browser-qa.yml)
+[![Security](https://github.com/sev7enITA/crosslock/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/security.yml)
+
 CrossLock is a local-first browser extension that checks Steam and GOG carts for possible duplicate purchases across the two stores.
 
-[Setup and use guide](docs/setup-and-use.md) · [Download](https://github.com/sev7enITA/crosslock/releases) · [Setup in Italian](docs/steam-e-gog.md)
+[GitHub Wiki](https://github.com/sev7enITA/crosslock/wiki) · [Setup and use guide](docs/setup-and-use.md) · [Published releases](https://github.com/sev7enITA/crosslock/releases) · [Setup in Italian](docs/steam-e-gog.md)
+
+The `main` branch contains the **1.2.0 development source** with cart alerts. The latest packaged release is **1.1.0**, which checks product and bundle pages.
 
 ## How it works
 
 1. Sync your Steam library using a Steam Web API key and SteamID64. Sync GOG using the GOG session in the same Chrome or Vivaldi profile.
-2. Open either store’s shopping cart. CrossLock checks products in the **Steam cart against GOG** and products in the **GOG cart against Steam**. The cart panel names matching products and refreshes when the cart changes.
+2. Add a game and open the store’s cart. Look for **CrossLock cart check** above the cart items. If the GOG cart contains a game you own on Steam, the panel names the game under **Items already in your Steam library**. In the Steam cart, it does the same for your GOG library. You can see the alert on the cart page with the extension popup closed.
 3. On supported storefront pages, a verified ID match also temporarily locks that offer’s purchase control until you review the match. The checkout decision stays with you. Bundle checks depend on the component information available from the store.
 
 Title matches, work-level catalog links, and possible edition differences are advisory. A partial check or a missing warning leaves the result inconclusive. Check your libraries before paying. [How to interpret alerts and understand the risks](docs/setup-and-use.md#limits-and-preparation-before-buying).
@@ -24,17 +30,18 @@ Title matches, work-level catalog links, and possible edition differences are ad
 
 CrossLock runs in your browser and uses its local extension storage for your Steam key, SteamID64, and the last synced library snapshots. It uses store endpoints directly, with no project-operated backend. The storefront metadata requests for checking packages and bundles omit cookies. See [data handling, purchase risks, and liability](docs/setup-and-use.md#data-used-by-crosslock) and the [MIT License](LICENSE).
 
-## Tests
+## Quality and security checks
+
+GitHub Actions checks JavaScript syntax and library/matching tests, exercises the extension in Chromium against Steam and GOG fixtures, and runs CodeQL plus an npm audit of the development dependencies. The browser checks use temporary profiles and synthetic libraries.
 
 ```bash
-node --test tests/libraries.test.cjs
-npm install --no-save --no-package-lock playwright
+npm ci
+npm test
 npx playwright install chromium
-node tests/storefronts.cjs
-node tests/storefronts.cjs --live
+npm run test:browser
 ```
 
-The Chromium tests run in a temporary profile with synthetic libraries. The live option also checks public listings and disposable guest carts.
+Run `npm run test:browser -- --live` to also check public listings and disposable guest carts. See the [security policy](SECURITY.md) for private vulnerability reporting.
 
 ## Previous versions
 

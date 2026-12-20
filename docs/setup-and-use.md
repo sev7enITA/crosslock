@@ -4,7 +4,7 @@ This guide covers CrossLock **1.2.0**, which compares the contents of supported 
 
 ## 1. Install CrossLock
 
-1. Download the **1.2.0** ZIP from [GitHub Releases](https://github.com/sev7enITA/crosslock/releases), or use the supplied 1.2.0 build. Extract it to a folder you plan to keep.
+1. Download the [1.2.0 development source ZIP](https://github.com/sev7enITA/crosslock/archive/refs/heads/main.zip), or use a supplied 1.2.0 build. Extract it to a folder you plan to keep. The latest [packaged release](https://github.com/sev7enITA/crosslock/releases) is 1.1.0 and covers product and bundle pages.
 2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode**.
 3. Choose **Load unpacked**, then select the extracted folder containing `manifest.json`.
 4. Open **CrossLock** from the browser’s extensions menu. Pin it in Chrome or show its button in Vivaldi if you want it on the toolbar. [Chrome installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked), [Vivaldi extension guide](https://help.vivaldi.com/desktop/appearance-customization/extensions/).
@@ -27,11 +27,11 @@ Enter the key only in your own CrossLock popup. Keep it out of chats, shared fil
 ## 4. Check an existing shopping cart
 
 1. Add your games using the store’s usual controls and open its cart. Use the [Steam cart](https://store.steampowered.com/cart/) or the [GOG shopping cart](https://www.gog.com/checkout).
-2. Read the **CrossLock cart check** panel above the cart items. On Steam, the panel checks the GOG library. On GOG, it checks the Steam library.
+2. Read the **CrossLock cart check** panel above the cart items, on the store page itself. On Steam, the panel checks the GOG library. On GOG, it checks the Steam library. You can leave the extension popup closed.
 3. Review any listed items before continuing to payment. **Verified product match** means that the store IDs match a CrossLock catalog entry and the opposite library includes that product. **Possible overlap** covers signals such as a matching title, a catalog link, or a potentially different edition. Check the game, edition, and included content in both stores.
 4. If you remove a game or the cart changes, wait for the updated panel before continuing. Use the store’s own controls to remove items and complete purchases.
 
-For example, if you own *CrossCode* on Steam and it is already in your GOG cart, the GOG cart can show that *CrossCode* is in your Steam library. The same check works in the other direction.
+For example, if you own *CrossCode* on Steam and add it to your GOG cart, open the GOG cart and look for **Items already in your Steam library** and **CrossCode · Verified product match**. If you own it on GOG and open a Steam cart containing it, look for **Items already in your GOG library**.
 
 ### Check before adding to the cart
 

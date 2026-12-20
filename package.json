@@ -1,0 +1,11 @@
+{
+  "name": "crosslock",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node tests/storefronts.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
