@@ -1,0 +1,71 @@
+.crosslock-banner {
+  background: #0f172a;
+  color: #f8fafc;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin: 12px 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  z-index: 9999;
+}
+
+.crosslock-certain {
+  border: 2px solid #ef4444;
+  border-left: 6px solid #ef4444;
+}
+
+.crosslock-likely {
+  border: 2px solid #f59e0b;
+  border-left: 6px solid #f59e0b;
+}
+
+.crosslock-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.crosslock-badge {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.crosslock-certain .crosslock-badge {
+  color: #fca5a5;
+}
+
+.crosslock-likely .crosslock-badge {
+  color: #fcd34d;
+}
+
+.crosslock-detail {
+  margin: 0 0 10px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.crosslock-unlock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.crosslock-checkbox {
+  width: 15px;
+  height: 15px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.crosslock-btn-locked {
+  pointer-events: none !important;
+  opacity: 0.38 !important;
+  filter: grayscale(0.8) !important;
+}

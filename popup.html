@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>CrossLock</title>
+  <style>
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 14px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+    }
+    h1 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .steam-accent { color: #38bdf8; }
+    .gog-accent { color: #c084fc; }
+    .amber-accent { color: #f59e0b; }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 6px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12px;
+    }
+    button {
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      color: #0f172a;
+    }
+    .btn-steam { background: #38bdf8; }
+    .btn-gog { background: #c084fc; }
+    .btn-search { background: #f59e0b; }
+    .status {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #94a3b8;
+      word-break: break-word;
+    }
+    .search-result {
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <h1>CrossLock: Steam &lt;-&gt; GOG</h1>
+
+  <div class="card">
+    <div class="card-title">
+      <span class="steam-accent">Libreria Steam</span>
+      <span id="steam-count">0 giochi</span>
+    </div>
+    <input id="steam-key" type="password" placeholder="Steam Web API Key" />
+    <input id="steam-id" type="text" placeholder="SteamID64 (es. 76561198...)" />
+    <button id="btn-sync-steam" class="btn-steam">Sincronizza Steam</button>
+    <div id="steam-status" class="status">Mai sincronizzato</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span class="gog-accent">Libreria GOG</span>
+      <span id="gog-count">0 giochi</span>
+    </div>
+    <button id="btn-sync-gog" class="btn-gog">Sincronizza GOG (usa sessione browser)</button>
+    <div id="gog-status" class="status">Effettua prima il login su www.gog.com</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span class="amber-accent">Verifica manuale istantanea</span>
+    </div>
+    <input id="manual-query" type="text" placeholder="Scrivi il titolo di un gioco..." />
+    <button id="btn-manual-check" class="btn-search">Controlla su entrambi gli store</button>
+    <div id="manual-result" class="search-result"></div>
+  </div>
+
+  <script src="matcher.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
