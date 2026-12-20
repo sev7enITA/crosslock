@@ -5,6 +5,7 @@
 [![CI checks](https://github.com/sev7enITA/crosslock/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/checks.yml)
 [![Browser QA](https://github.com/sev7enITA/crosslock/actions/workflows/browser-qa.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/browser-qa.yml)
 [![Security](https://github.com/sev7enITA/crosslock/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/security.yml)
+[![Code quality](https://img.shields.io/badge/quality-A-brightgreen)](ASSESSMENT.md)
 
 CrossLock is a local-first browser extension that checks Steam and GOG carts for possible duplicate purchases across the two stores.
 
