@@ -10,19 +10,33 @@ CrossLock is a local-first browser extension that checks Steam and GOG carts for
 
 [GitHub Wiki](https://github.com/sev7enITA/crosslock/wiki) · [Setup and use guide](docs/setup-and-use.md) · [Privacy policy](PRIVACY.md) · [Published releases](https://github.com/sev7enITA/crosslock/releases)
 
-This source tree contains the **1.3.0 Chrome Web Store candidate**. The latest packaged GitHub release is **1.1.0**, which checks product and bundle pages. The [Italian guide](docs/steam-e-gog.md) covers that older release.
+The `main` branch contains the **1.3.0 Chrome Web Store candidate**, available for manual installation. The latest packaged GitHub release, [1.1.0](https://github.com/sev7enITA/crosslock/releases/tag/v1.1.0), checks product and bundle pages.
+
+## Install on desktop
+
+1. Download and extract the [1.3.0 source ZIP from `main`](https://github.com/sev7enITA/crosslock/archive/refs/heads/main.zip).
+2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode**, choose **Load unpacked**, and select the extracted folder containing `manifest.json`.
+3. Open **CrossLock** from the toolbar, read the disclosure and select **Enable store checks**. [Full setup guide](docs/setup-and-use.md#1-install-crosslock)
 
 ## How it works
 
 1. Enable store checks in the popup. Sync Steam using a Steam Web API key and SteamID64, then import your GOG titles. The snapshots expire after 24 hours or when the browser session ends, whichever comes first.
-2. Add a game and open the store’s cart. Look for **CrossLock cart check** above the cart items. If the GOG cart contains a game you own on Steam, the panel names the game under **Items already in your Steam library**. In the Steam cart, it does the same for your GOG library. You can see the alert on the cart page with the extension popup closed.
-3. The alert also appears on supported product pages. CrossLock leaves purchase and checkout controls available. Bundle checks depend on the component information available from the store.
+2. Open a supported cart. CrossLock recognizes the cart page, reads the items, and checks them against the library you already loaded from the other store. The panel refreshes as the cart changes. Loading a library and checking a cart are separate actions.
+3. Look for **CrossLock cart check** above the items. Verified matches and possible overlaps are shown in the panel. You can keep the extension popup closed. Purchase and checkout controls remain available. [How cart checking works](docs/setup-and-use.md#how-crosslock-checks-the-cart)
 
 Title matches, work-level catalog links, and possible edition differences are advisory. A partial check or a missing warning leaves the result inconclusive. Check your libraries before paying. [How to interpret alerts and understand the risks](docs/setup-and-use.md#limits-and-preparation-before-buying).
 
 ## Browser support
 
-The desktop package targets Chrome and Chromium-based browsers on Windows, macOS and Linux. Browser QA runs the packaged extension in Chromium on all three systems. The setup guide lists the current mobile options and their validation status. [Browser compatibility](docs/setup-and-use.md#browser-compatibility)
+| Platform | Status |
+| --- | --- |
+| Chrome / Chromium on Windows, macOS and Linux | One desktop package. Automated browser tests run on all three systems. |
+| Vivaldi desktop | Supports Chromium extensions. CrossLock's signed-in Steam and GOG cart flows were tested on macOS. |
+| Vivaldi for Android | Supports browser extensions. CrossLock device testing is pending. |
+| Chrome on Android and iPhone | Chrome mobile offers **Add to Desktop** for published extensions. CrossLock runs on the computer. |
+| Safari on iPhone and iPad | Requires a separate Safari extension. |
+
+[Browser compatibility and mobile limits](docs/setup-and-use.md#browser-compatibility)
 
 ## Catalog mapping
 

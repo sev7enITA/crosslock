@@ -21,7 +21,7 @@ const CrossLockLibrary = (() => {
         Date.now() >= lastSync + maxSnapshotAge) {
       return { status: failed ? "failed" : "missing", games: [], lastSync: null };
     }
-    return { status: failed ? "stale" : "synced", games, lastSync, failed };
+    return { status: failed ? "stale" : "synced", games, lastSync, expiresAt: lastSync + maxSnapshotAge };
   }
 
   function describe(status, lastSync) {

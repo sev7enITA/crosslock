@@ -183,10 +183,67 @@ async function verifyPrivateResult(page, worker, store) {
   assert.equal(synced.matchedTextFound, false);
   assert.doesNotMatch(synced.text, /already in your|Verified product match/u);
   await worker.evaluate((key) => chrome.storage.session.set({ [key]: [] }), gamesKey);
-  await alert(page).getByText("No match in your saved", { exact: false }).waitFor();
+  await alert(page).getByText("snapshot is empty", { exact: false }).waitFor();
   assert.deepEqual(await storefrontView(page), synced, "The storefront sees the same content and frame after the match changes");
   await seed(worker);
   await alert(page).getByText("CrossCode · Verified product match", { exact: true }).waitFor();
+}
+
+async function verifyGogLibraryRefresh(page, worker) {
+  await worker.evaluate(() => chrome.storage.session.set({
+    gogGames: [{ id: "1308320804", title: "Hollow Knight" }],
+    gogLastSync: Date.now() - 3 * 60 * 60 * 1000,
+    gogSyncFailed: false
+  }));
+  await page.goto(steamCart);
+  const notice = alert(page);
+  await notice.getByText("No match in your saved GOG snapshot", { exact: false }).waitFor();
+  await notice.getByText("GOG list imported:", { exact: false }).waitFor();
+  await notice.getByText("New purchases or games omitted from the saved copy may be missing.").waitFor();
+
+  await worker.evaluate(() => chrome.storage.session.set({ gogSyncFailed: true, gogGames: [] }));
+  await notice.getByText("Inconclusive check", { exact: false }).waitFor();
+  assert.equal(await notice.getByText("No match in your saved", { exact: false }).count(), 0);
+  const [configuration] = await Promise.all([
+    page.waitForEvent("popup"),
+    notice.getByRole("link", { name: "Open CrossLock to update your GOG library" }).click()
+  ]);
+  try {
+    await configuration.locator("#gog-file").setInputFiles({
+      name: "gog-refresh-test.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify([{ id: "1252295864", title: "CrossCode", slug: "crosscode" }]))
+    });
+    await configuration.locator("#btn-import-gog").click();
+    await notice.getByText("CrossCode · Verified product match", { exact: true }).waitFor();
+  } finally {
+    await configuration.close();
+  }
+  console.log("PASS snapshot age, inconclusive failed refresh, and match after GOG import without reloading the cart");
+}
+
+async function verifySteamLibraryRefresh(page, worker, apiKey, steamId) {
+  await worker.evaluate(() => chrome.storage.session.set({
+    steamGames: [{ id: "367520", title: "Hollow Knight" }],
+    steamLastSync: Date.now() - 3 * 60 * 60 * 1000,
+    steamSyncFailed: true
+  }));
+  await page.goto(gogSignedInCart);
+  const notice = alert(page);
+  await notice.getByText("Inconclusive check", { exact: false }).waitFor();
+  await notice.getByText("Steam library synced:", { exact: false }).waitFor();
+  const [configuration] = await Promise.all([
+    page.waitForEvent("popup"),
+    notice.getByRole("link", { name: "Open CrossLock to update your Steam library" }).click()
+  ]);
+  try {
+    await configuration.locator("#steam-key").fill(apiKey);
+    await configuration.locator("#steam-id").fill(steamId);
+    await configuration.locator("#btn-sync-steam").click();
+    await notice.getByText("CrossCode · Verified product match", { exact: true }).waitFor();
+  } finally {
+    await configuration.close();
+  }
+  console.log("PASS inconclusive Steam snapshot becomes a verified match after sync while the GOG cart stays open");
 }
 
 async function verifyCartFixture(page, worker, url, heading, oppositeStore) {
@@ -221,7 +278,7 @@ async function verifyLiveCart(context, worker, {
     // synthetic libraries are restored. No checkout or payment control is clicked.
     await worker.evaluate(() => chrome.storage.session.set({ steamGames: [], gogGames: [] }));
     await page.goto(productUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
-    await alert(page).getByText("No match in your saved", { exact: false }).waitFor();
+    await alert(page).getByText("snapshot is empty", { exact: false }).waitFor();
     await page.getByRole("button", { name: /reject all|necessary only|only essential/i }).first()
       .click({ timeout: 1800 }).catch(() => {});
     const add = page.locator(addButton).filter({ visible: true }).first();
@@ -402,7 +459,10 @@ async function main() {
     await worker.evaluate(() => chrome.storage.session.set({ gogSyncFailed: true }));
     await alert(steamPage).getByText("Showing the previous snapshot", { exact: false }).waitFor();
     await worker.evaluate(() => chrome.storage.session.set({ gogGames: [], gogSyncFailed: false }));
-    await alert(steamPage).getByText("No match in your saved", { exact: false }).waitFor();
+    await alert(steamPage).getByText("snapshot is empty", { exact: false }).waitFor();
+
+    await verifyGogLibraryRefresh(steamPage, worker);
+    await verifySteamLibraryRefresh(gogPage, worker, syntheticKey, syntheticId);
 
     await seed(worker);
     await steamPage.goto(steamBundle);
@@ -423,7 +483,7 @@ async function main() {
     await worker.evaluate(() => chrome.storage.session.set({ steamGames: [] }));
     const previousLookups = gogRequests.length;
     await gogPage.goto(gogBundleCart);
-    await alert(gogPage).getByText("No match in your saved", { exact: false }).waitFor();
+    await alert(gogPage).getByText("snapshot is empty", { exact: false }).waitFor();
     assert.equal(gogRequests.length, previousLookups, "An empty library does not trigger a catalog request");
     await seed(worker);
     await gogPage.goto(gogBundleCart);

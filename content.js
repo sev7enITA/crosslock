@@ -6,7 +6,7 @@
   let mount;
   let frame;
   let enabled = false;
-  let library = "missing";
+  let libraryNotice;
   let accessRequest = 0;
 
   function readProduct() {
@@ -58,8 +58,8 @@
       if (product) {
         const state = { product, request: new AbortController() };
         active = state;
-        if (library !== "ready") {
-          state.result = library === "empty" ? { status: "synced", results: [] } : { status: library };
+        if (libraryNotice) {
+          state.result = libraryNotice;
         } else if (product.offers.length) {
           state.timer = setTimeout(() => finish(state, undefined, true), product.cart ? 10500 : 6000);
           sendCheck(state);
@@ -130,7 +130,7 @@
     }
     if (request !== accessRequest) return;
     enabled = response?.ok === true && response.enabled === true;
-    library = response?.library ?? "missing";
+    libraryNotice = response?.libraryNotice;
     if (!enabled) {
       observer.disconnect();
       notice?.remove();

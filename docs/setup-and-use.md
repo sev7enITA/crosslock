@@ -16,11 +16,13 @@ CrossLock runs only in a compatible browser where it is enabled. Purchases compl
 
 ## 1. Install CrossLock
 
-1. Extract the supplied **1.3.0 candidate ZIP** to a folder you plan to keep. The latest [packaged GitHub release](https://github.com/sev7enITA/crosslock/releases) is 1.1.0 and covers product and bundle pages.
-2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode**.
+1. Download the [1.3.0 candidate source ZIP from `main`](https://github.com/sev7enITA/crosslock/archive/refs/heads/main.zip) and extract it to a folder you plan to keep. To preview the cart feature, use that ZIP. The latest [packaged GitHub release](https://github.com/sev7enITA/crosslock/releases) is 1.1.0 and covers product and bundle pages.
+2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode** in that browser profile.
 3. Choose **Load unpacked**, then select the extracted folder containing `manifest.json`.
 4. Open **CrossLock** from the browser’s extensions menu. Pin it in Chrome or show its button in Vivaldi if you want it on the toolbar. [Chrome installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked), [Vivaldi extension guide](https://help.vivaldi.com/desktop/appearance-customization/extensions/).
 5. Read the in-product data disclosure and choose **Enable store checks** to start setup. Checks are off until you enable them.
+
+**Updating a manual installation.** After updating the files in the loaded folder, use **Reload** on the CrossLock entry in the browser's extension manager. Then refresh any open storefront tabs and load your libraries again.
 
 ## 2. Connect Steam
 
@@ -55,6 +57,14 @@ Example JSON file
 4. If you remove a game or the cart changes, wait for the updated panel before continuing. Use the store’s own controls to remove items and complete purchases.
 
 For example, if you own *CrossCode* on Steam and add it to your GOG cart, open the GOG cart and look for **Items already in your Steam library** and **CrossCode · Verified product match**. If you own it on GOG and open a Steam cart containing it, look for **Items already in your GOG library**.
+
+### How CrossLock checks the cart
+
+After you enable store checks, CrossLock recognizes supported carts by their page address. It reads product IDs and titles from the cart and checks again when items change. On GOG it compares the items with your saved Steam snapshot. On Steam it uses your imported GOG snapshot.
+
+Opening or changing a cart does not sync either account. CrossLock may request public catalog details to identify a package or its bundled games. The panel shows when the Steam library was synced or the GOG list was imported. A no-match result only describes that saved snapshot. Recent purchases or omitted games can still be missing.
+
+If a failed update leaves an older snapshot without a match, CrossLock reports an inconclusive check. If the library is missing or expired, it prompts you to load it. Use the panel link to open CrossLock and choose **Sync Steam for this session** or **Import GOG library**. After you update the library, the open cart refreshes.
 
 ### Check before adding to the cart
 

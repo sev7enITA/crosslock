@@ -21,3 +21,4 @@ body { margin: 0; }
 #notice.likely #status { color: #fde68a; }
 #details p, #details ul { margin: 6px 0; }
 #details ul { padding-inline-start: 20px; }
+#details a { color: #7dd3fc; }

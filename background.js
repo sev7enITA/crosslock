@@ -293,13 +293,12 @@ async function checkOffers(store, offers, truncated) {
   const oppositeStore = store === "steam" ? "gog" : "steam";
   const started = revision;
   const data = await chrome.storage.session.get(CrossLockLibrary.storageKeys(oppositeStore));
-  const { status, games, failed, lastSync } = CrossLockLibrary.snapshot(data, oppositeStore);
+  const { status, games, expiresAt } = CrossLockLibrary.snapshot(data, oppositeStore);
   if (started !== revision || !enabled) throw new Error("The cart check was cancelled.");
-  if (!games.length) return { status, failed, results: [], truncated };
+  if (!games.length) return { status, expiresAt, libraryEmpty: Number.isFinite(expiresAt), results: [], truncated };
   const owned = CrossLockCatalog.indexOwned(oppositeStore, games);
   const results = await Promise.all(offers.map((offer) => checkOffer(store, offer, owned)));
   if (started !== revision || !enabled) throw new Error("The cart check was cancelled.");
-  const expiresAt = lastSync + CrossLockLibrary.maxSnapshotAge;
   if (Date.now() >= expiresAt) return { status: "missing" };
   return { status, results, truncated, expiresAt };
 }
@@ -338,8 +337,9 @@ async function handleMessage(message, sender) {
     }
     const opposite = page === "steam" ? "gog" : "steam";
     const data = await chrome.storage.session.get(CrossLockLibrary.storageKeys(opposite));
-    const { status, games } = CrossLockLibrary.snapshot(data, opposite);
-    return { enabled, library: games.length ? "ready" : status === "synced" || status === "stale" ? "empty" : status };
+    const { status, games, expiresAt } = CrossLockLibrary.snapshot(data, opposite);
+    const libraryNotice = games.length ? null : { status, expiresAt, libraryEmpty: Number.isFinite(expiresAt) };
+    return { enabled, libraryNotice };
   }
   if (popup && message?.type === "SET_ACCESS") {
     const requested = message.enabled === true;
