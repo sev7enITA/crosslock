@@ -1,6 +1,6 @@
 # Set up CrossLock and check your cart
 
-This guide covers the **CrossLock 1.3.0 candidate**, which compares supported Steam and GOG shopping carts with the opposite library. Load both libraries in the same Chrome or Vivaldi browser session.
+This guide covers **CrossLock 1.3.0**, which compares supported Steam and GOG shopping carts with the opposite library. Load both libraries in the same Chrome or Vivaldi browser session.
 
 ## Browser compatibility
 
@@ -16,7 +16,7 @@ CrossLock runs only in a compatible browser where it is enabled. Purchases compl
 
 ## 1. Install CrossLock
 
-1. Download the [1.3.0 candidate source ZIP from `main`](https://github.com/sev7enITA/crosslock/archive/refs/heads/main.zip) and extract it to a folder you plan to keep. To preview the cart feature, use that ZIP. The latest [packaged GitHub release](https://github.com/sev7enITA/crosslock/releases) is 1.1.0 and covers product and bundle pages.
+1. Download the [CrossLock 1.3.0 package](https://github.com/sev7enITA/crosslock/releases/download/v1.3.0/crosslock-1.3.0-chrome-web-store.zip) and extract it to a folder you plan to keep.
 2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode** in that browser profile.
 3. Choose **Load unpacked**, then select the extracted folder containing `manifest.json`.
 4. Open **CrossLock** from the browser’s extensions menu. Pin it in Chrome or show its button in Vivaldi if you want it on the toolbar. [Chrome installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked), [Vivaldi extension guide](https://help.vivaldi.com/desktop/appearance-customization/extensions/).

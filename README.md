@@ -8,20 +8,20 @@
 
 CrossLock is a local-first browser extension that checks Steam and GOG carts for possible duplicate purchases across the two stores.
 
-[GitHub Wiki](https://github.com/sev7enITA/crosslock/wiki) · [Setup and use guide](docs/setup-and-use.md) · [Privacy policy](PRIVACY.md) · [Published releases](https://github.com/sev7enITA/crosslock/releases)
+[GitHub Wiki](https://github.com/sev7enITA/crosslock/wiki) · [Setup and use guide](docs/setup-and-use.md) · [Privacy policy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
-The `main` branch contains the **1.3.0 Chrome Web Store candidate**, available for manual installation. The latest packaged GitHub release, [1.1.0](https://github.com/sev7enITA/crosslock/releases/tag/v1.1.0), checks product and bundle pages.
+**CrossLock 1.3.0** is available for manual installation from [GitHub Releases](https://github.com/sev7enITA/crosslock/releases/tag/v1.3.0).
 
 ## Install on desktop
 
-1. Download and extract the [1.3.0 source ZIP from `main`](https://github.com/sev7enITA/crosslock/archive/refs/heads/main.zip).
+1. Download and extract the [CrossLock 1.3.0 package](https://github.com/sev7enITA/crosslock/releases/download/v1.3.0/crosslock-1.3.0-chrome-web-store.zip).
 2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode**, choose **Load unpacked**, and select the extracted folder containing `manifest.json`.
 3. Open **CrossLock** from the toolbar, read the disclosure and select **Enable store checks**. [Full setup guide](docs/setup-and-use.md#1-install-crosslock)
 
 ## How it works
 
 1. Enable store checks in the popup. Sync Steam using a Steam Web API key and SteamID64, then import your GOG titles. The snapshots expire after 24 hours or when the browser session ends, whichever comes first.
-2. Open a supported cart. CrossLock recognizes the cart page, reads the items, and checks them against the library you already loaded from the other store. The panel refreshes as the cart changes. Loading a library and checking a cart are separate actions.
+2. Open a supported cart. CrossLock recognizes the cart page, reads the items, and checks them against the library you loaded from the other store. The panel refreshes as the cart changes or after you sync or import the opposite library.
 3. Look for **CrossLock cart check** above the items. Verified matches and possible overlaps are shown in the panel. You can keep the extension popup closed. Purchase and checkout controls remain available. [How cart checking works](docs/setup-and-use.md#how-crosslock-checks-the-cart)
 
 Title matches, work-level catalog links, and possible edition differences are advisory. A partial check or a missing warning leaves the result inconclusive. Check your libraries before paying. [How to interpret alerts and understand the risks](docs/setup-and-use.md#limits-and-preparation-before-buying).
