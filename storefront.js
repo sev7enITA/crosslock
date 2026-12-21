@@ -20,6 +20,16 @@ const CrossLockStorefront = (() => {
   const GOG_CARD = /^\s*cardProduct:\s*(\{[^\r\n]+\}),\s*$/mu;
   const GOG_CHILDREN = /^\s*window\.productcardData\.cardProductBundleChildren\s*=\s*(\[[^\r\n]*\]);\s*$/mu;
   const gogMetadata = new WeakMap();
+  const maxGogScriptLength = 1000000;
+  const maxGogScripts = 80;
+  const maxMembers = 160;
+  const gogId = (id) => /^[1-9]\d{0,9}$/u.test(String(id ?? "")) ? String(id) : "";
+  const gogSlug = (slug) => typeof slug === "string" && /^[a-z0-9][a-z0-9_-]{0,127}$/iu.test(slug) ? slug : "";
+  const gogTitle = (title) => typeof title === "string" ? title.trim().slice(0, 256) : "";
+
+  function gogFields(item) {
+    return { id: gogId(item?.id), slug: gogSlug(item?.slug), title: gogTitle(item?.title) };
+  }
 
   function parseJson(text) {
     if (!text) return null;
@@ -107,35 +117,58 @@ const CrossLockStorefront = (() => {
   function readGogMetadata(document) {
     let product;
     let children;
-    for (const script of document.querySelectorAll("script:not([src])")) {
+    let partial = false;
+    const scripts = document.querySelectorAll("script:not([src])");
+    for (let index = 0; index < Math.min(scripts.length, maxGogScripts); index++) {
+      const script = scripts[index];
       let metadata = gogMetadata.get(script);
-      const source = script.textContent;
-      if (!metadata || metadata.source !== source) {
-        metadata = { source, product: parseJson(source.match(GOG_CARD)?.[1]), children: parseJson(source.match(GOG_CHILDREN)?.[1]) };
+      if (!metadata) {
+        const source = script.textContent;
+        if (source.length > maxGogScriptLength) continue;
+        const card = parseJson(source.match(GOG_CARD)?.[1]);
+        const members = parseJson(source.match(GOG_CHILDREN)?.[1]);
+        metadata = {
+          product: card ? gogFields(card) : undefined,
+          children: Array.isArray(members) ? members.slice(0, maxMembers).map(gogFields) : undefined,
+          partial: Array.isArray(members) && members.length > maxMembers
+        };
         gogMetadata.set(script, metadata);
       }
       product ??= metadata.product;
-      children ??= metadata.children;
+      if (!children && metadata.children) {
+        children = metadata.children;
+        partial = metadata.partial;
+      }
       if (product && children) break;
     }
-    return { product, children };
+    return { product, children, partial };
+  }
+
+  function invalidateMetadata(records) {
+    for (const { target } of records) {
+      const script = target.nodeType === Node.TEXT_NODE ? target.parentNode : target;
+      if (script?.localName === "script") gogMetadata.delete(script);
+    }
   }
 
   function gogProduct(document, pathname) {
     const slug = pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?game\/([a-z0-9][a-z0-9_-]*)(?:\/|$)/iu)?.[1];
     if (!slug) return null;
     const heading = document.querySelector("h1.productcard-basics__title, h1[class*='title']");
-    const { product, children } = readGogMetadata(document);
+    const { product, children, partial } = readGogMetadata(document);
     const title = heading?.textContent.trim() || product?.title;
     if (!title) return null;
     const primaryKey = `gog:${slug}`;
     const mount = document.querySelector(".product-actions, .productcard-basics") || heading;
     const bundle = Array.isArray(children) || document.querySelector(".productcard-basics__title--bundle, .bundle-message-box, [selenium-id='BundleCovers']");
     const products = Array.isArray(children)
-      ? children.map((item) => ({ id: item?.id, slug: item?.slug, title: item?.title }))
+      ? children
       : bundle ? [] : [{ id: product?.id, slug, title }];
-    const complete = !bundle || Boolean(products.length && products.every((item) => item?.id));
-    const offers = [{ key: primaryKey, kind: bundle ? "bundle" : "product", label: title, products, complete }];
+    const complete = bundle ? !partial && Boolean(products.length && products.every((item) => item.id)) : Boolean(product?.id);
+    const offers = [{
+      key: primaryKey, kind: bundle ? "bundle" : "product", label: title,
+      parentId: product?.id, products, complete
+    }];
     return { key: primaryKey, title, mount, offers, primaryKey };
   }
 
@@ -143,5 +176,5 @@ const CrossLockStorefront = (() => {
     return store === "steam" ? steamProduct(document, pathname) : gogProduct(document, pathname);
   }
 
-  return { purchaseSelector, read, readSteamBundle, steamOfferKey };
+  return { read, readSteamBundle, invalidateMetadata };
 })();

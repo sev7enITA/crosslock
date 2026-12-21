@@ -2,12 +2,29 @@ const stores = ["steam", "gog"];
 const libraryKeys = stores.flatMap(CrossLockLibrary.storageKeys);
 const steamKey = document.getElementById("steam-key");
 const steamId = document.getElementById("steam-id");
+const rememberSteamId = document.getElementById("remember-steam-id");
+const gogTitles = document.getElementById("gog-titles");
+const gogFile = document.getElementById("gog-file");
 const queryField = document.getElementById("manual-query");
 const searchResult = document.getElementById("manual-result");
+const enableButton = document.getElementById("btn-enable");
+const disableButton = document.getElementById("btn-disable");
+const privacyStatus = document.getElementById("privacy-status");
+const libraryControls = document.getElementById("library-controls");
 const pending = new Set();
 const syncErrors = new Map();
 let checkedQuery = "";
 let revision = 0;
+let accessRevision = 0;
+let enabled = false;
+let rememberedSteamId = "";
+
+function showRememberedSteamId(value) {
+  const saved = typeof value === "string" && /^\d{17}$/u.test(value) ? value : "";
+  if (!steamId.value || steamId.value === rememberedSteamId) steamId.value = saved;
+  rememberedSteamId = saved;
+  rememberSteamId.checked = Boolean(saved);
+}
 
 function renderManualCheck(data) {
   searchResult.replaceChildren();
@@ -30,23 +47,21 @@ function renderManualCheck(data) {
   }
 }
 
-async function refreshState({ loadCredentials = false } = {}) {
+async function refreshState() {
+  if (!enabled) return;
   const requestedRevision = ++revision;
   try {
-    const data = await chrome.storage.local.get([...libraryKeys, "steamApiKey", "steamId"]);
+    const data = await chrome.storage.session.get(libraryKeys);
     if (requestedRevision !== revision) return;
     for (const store of stores) {
       const { games, status, lastSync } = CrossLockLibrary.snapshot(data, store);
-      document.getElementById(`${store}-count`).textContent = lastSync ? `${games.length} games` : "";
+      document.getElementById(`${store}-count`).textContent = lastSync
+        ? `${games.length} ${games.length === 1 ? "game" : "games"}` : "";
       const message = CrossLockLibrary.describe(status, lastSync);
       const syncError = syncErrors.get(store);
       document.getElementById(`${store}-status`).textContent = pending.has(store)
         ? "Sync in progress…"
         : syncError ? `${syncError} ${message}` : message;
-    }
-    if (loadCredentials && !steamKey.value && !steamId.value) {
-      steamKey.value = data.steamApiKey ?? "";
-      steamId.value = data.steamId ?? "";
     }
     renderManualCheck(data);
   } catch {
@@ -58,22 +73,103 @@ async function refreshState({ loadCredentials = false } = {}) {
   }
 }
 
-for (const store of stores) {
-  const button = document.getElementById(`btn-sync-${store}`);
-  button.addEventListener("click", async () => {
-    const message = store === "steam"
-      ? { type: "SYNC_STEAM", apiKey: steamKey.value, steamId: steamId.value }
-      : { type: "SYNC_GOG" };
+async function send(message) {
+  const response = await chrome.runtime.sendMessage(message);
+  if (!response?.ok) throw new Error(response?.error ?? "CrossLock is unavailable.");
+  return response;
+}
 
+function showAccess(granted) {
+  enabled = granted;
+  revision++;
+  enableButton.hidden = granted;
+  disableButton.hidden = !granted;
+  libraryControls.hidden = !granted;
+  privacyStatus.textContent = granted
+    ? "Checks are enabled. Reload libraries after 24 hours or a browser restart."
+    : "Store checks are off.";
+  if (granted) refreshState();
+}
+
+async function changeAccess(granted, button) {
+  accessRevision++;
+  button.disabled = true;
+  try {
+    const response = await send({ type: "SET_ACCESS", enabled: granted });
+    if (!granted) {
+      steamKey.value = "";
+      steamId.value = "";
+      showRememberedSteamId("");
+      gogTitles.value = "";
+      gogFile.value = "";
+      queryField.value = "";
+      checkedQuery = "";
+      searchResult.replaceChildren();
+      syncErrors.clear();
+    }
+    showAccess(response.enabled);
+  } catch (error) {
+    privacyStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+enableButton.addEventListener("click", () => changeAccess(true, enableButton));
+disableButton.addEventListener("click", () => changeAccess(false, disableButton));
+rememberSteamId.addEventListener("change", async () => {
+  if (rememberSteamId.checked) return;
+  try {
+    await send({ type: "FORGET_STEAM_ID" });
+    showRememberedSteamId("");
+  } catch (error) {
+    rememberSteamId.checked = Boolean(rememberedSteamId);
+    privacyStatus.textContent = error.message;
+  }
+});
+document.getElementById("btn-clear").addEventListener("click", async () => {
+  accessRevision++;
+  steamKey.value = "";
+  steamId.value = rememberedSteamId;
+  gogTitles.value = "";
+  gogFile.value = "";
+  syncErrors.clear();
+  try {
+    await send({ type: "CLEAR_LIBRARIES" });
+    privacyStatus.textContent = "Both library snapshots were cleared. Store checks are still enabled.";
+  } catch (error) {
+    privacyStatus.textContent = error.message;
+  }
+  refreshState();
+});
+
+for (const store of stores) {
+  const button = document.getElementById(store === "steam" ? "btn-sync-steam" : "btn-import-gog");
+  button.addEventListener("click", async () => {
     button.disabled = true;
     pending.add(store);
     syncErrors.delete(store);
-    document.getElementById(`${store}-status`).textContent = "Sync in progress…";
+    document.getElementById(`${store}-status`).textContent = "Updating library…";
     try {
-      const response = await chrome.runtime.sendMessage(message);
-      if (!response?.ok) syncErrors.set(store, response?.error ?? "Sync unavailable.");
-    } catch {
-      syncErrors.set(store, "Sync unavailable.");
+      if (store === "steam") {
+        const apiKey = steamKey.value;
+        const id = steamId.value;
+        steamKey.value = "";
+        steamId.value = rememberedSteamId;
+        await send({ type: "SYNC_STEAM", apiKey, steamId: id, rememberSteamId: rememberSteamId.checked });
+      } else {
+        const requestedRevision = accessRevision;
+        const file = gogFile.files[0];
+        if (file?.size > 2000000) throw new Error("Choose a GOG list of up to 2 MB.");
+        const text = file ? await file.text() : gogTitles.value;
+        if (!enabled || requestedRevision !== accessRevision) return;
+        const format = file && (file.type === "application/json" || /\.json$/iu.test(file.name)) ? "json" : "text";
+        await send({ type: "IMPORT_GOG", text, format });
+        gogTitles.value = "";
+        gogFile.value = "";
+      }
+    } catch (error) {
+      if (enabled) syncErrors.set(store, error.message);
     } finally {
       button.disabled = false;
       pending.delete(store);
@@ -92,8 +188,20 @@ document.getElementById("btn-manual-check").addEventListener("click", () => {
   refreshState();
 });
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && libraryKeys.some((key) => key in changes)) refreshState();
+chrome.storage.session.onChanged.addListener((changes) => {
+  if (libraryKeys.some((key) => key in changes)) refreshState();
 });
 
-refreshState({ loadCredentials: true });
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (CrossLockLibrary.rememberedSteamIdKey in changes) {
+    showRememberedSteamId(changes[CrossLockLibrary.rememberedSteamIdKey].newValue);
+  }
+});
+
+send({ type: "GET_ACCESS" }).then((response) => {
+  showRememberedSteamId(response.rememberedSteamId);
+  showAccess(response.enabled);
+  enableButton.disabled = false;
+}, (error) => {
+  privacyStatus.textContent = error.message;
+});

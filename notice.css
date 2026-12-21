@@ -1,0 +1,24 @@
+:root {
+  color-scheme: dark;
+  color: #f8fafc;
+  background: #0f172a;
+  font: 14px/1.45 system-ui, sans-serif;
+}
+
+body { margin: 0; }
+
+#notice {
+  padding: 12px 16px;
+  min-height: calc(100vh - 24px);
+  border-inline-start: 4px solid #64748b;
+  box-sizing: border-box;
+}
+
+#status { font-weight: 750; margin: 0; }
+#notice.match { border-color: #f87171; }
+#notice.match #status { color: #fca5a5; }
+#notice.likely { border-color: #fbbf24; }
+#notice.likely #status { color: #fde68a; }
+#details p, #details ul { margin: 6px 0; }
+#details ul { padding-inline-start: 20px; }
+#details a { color: #7dd3fc; }

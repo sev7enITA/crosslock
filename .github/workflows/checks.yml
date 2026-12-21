@@ -3,6 +3,7 @@ name: CI checks
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,3 +22,4 @@ jobs:
       - name: Check JavaScript syntax
         run: git ls-files -z -- '*.js' '*.cjs' | xargs -0 -n 1 node --check
       - run: npm test
+      - run: npm run package:store

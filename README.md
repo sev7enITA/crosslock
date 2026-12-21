@@ -5,21 +5,38 @@
 [![CI checks](https://github.com/sev7enITA/crosslock/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/checks.yml)
 [![Browser QA](https://github.com/sev7enITA/crosslock/actions/workflows/browser-qa.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/browser-qa.yml)
 [![Security](https://github.com/sev7enITA/crosslock/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/sev7enITA/crosslock/actions/workflows/security.yml)
-[![Code quality](https://img.shields.io/badge/quality-A-brightgreen)](ASSESSMENT.md)
 
 CrossLock is a local-first browser extension that checks Steam and GOG carts for possible duplicate purchases across the two stores.
 
-[GitHub Wiki](https://github.com/sev7enITA/crosslock/wiki) · [Setup and use guide](docs/setup-and-use.md) · [Published releases](https://github.com/sev7enITA/crosslock/releases) · [Setup in Italian](docs/steam-e-gog.md)
+[GitHub Wiki](https://github.com/sev7enITA/crosslock/wiki) · [Setup and use guide](docs/setup-and-use.md) · [Privacy policy](PRIVACY.md) · [Published releases](https://github.com/sev7enITA/crosslock/releases)
 
-The `main` branch contains the **1.2.0 development source** with cart alerts. The latest packaged release is **1.1.0**, which checks product and bundle pages.
+The `main` branch contains the **1.3.0 Chrome Web Store candidate**, available for manual installation. The latest packaged GitHub release, [1.1.0](https://github.com/sev7enITA/crosslock/releases/tag/v1.1.0), checks product and bundle pages.
+
+## Install on desktop
+
+1. Download and extract the [1.3.0 source ZIP from `main`](https://github.com/sev7enITA/crosslock/archive/refs/heads/main.zip).
+2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode**, choose **Load unpacked**, and select the extracted folder containing `manifest.json`.
+3. Open **CrossLock** from the toolbar, read the disclosure and select **Enable store checks**. [Full setup guide](docs/setup-and-use.md#1-install-crosslock)
 
 ## How it works
 
-1. Sync your Steam library using a Steam Web API key and SteamID64. Sync GOG using the GOG session in the same Chrome or Vivaldi profile.
-2. Add a game and open the store’s cart. Look for **CrossLock cart check** above the cart items. If the GOG cart contains a game you own on Steam, the panel names the game under **Items already in your Steam library**. In the Steam cart, it does the same for your GOG library. You can see the alert on the cart page with the extension popup closed.
-3. On supported storefront pages, a verified ID match also temporarily locks that offer’s purchase control until you review the match. The checkout decision stays with you. Bundle checks depend on the component information available from the store.
+1. Enable store checks in the popup. Sync Steam using a Steam Web API key and SteamID64, then import your GOG titles. The snapshots expire after 24 hours or when the browser session ends, whichever comes first.
+2. Open a supported cart. CrossLock recognizes the cart page, reads the items, and checks them against the library you already loaded from the other store. The panel refreshes as the cart changes. Loading a library and checking a cart are separate actions.
+3. Look for **CrossLock cart check** above the items. Verified matches and possible overlaps are shown in the panel. You can keep the extension popup closed. Purchase and checkout controls remain available. [How cart checking works](docs/setup-and-use.md#how-crosslock-checks-the-cart)
 
 Title matches, work-level catalog links, and possible edition differences are advisory. A partial check or a missing warning leaves the result inconclusive. Check your libraries before paying. [How to interpret alerts and understand the risks](docs/setup-and-use.md#limits-and-preparation-before-buying).
+
+## Browser support
+
+| Platform | Status |
+| --- | --- |
+| Chrome / Chromium on Windows, macOS and Linux | One desktop package. Automated browser tests run on all three systems. |
+| Vivaldi desktop | Supports Chromium extensions. CrossLock's signed-in Steam and GOG cart flows were tested on macOS. |
+| Vivaldi for Android | Supports browser extensions. CrossLock device testing is pending. |
+| Chrome on Android and iPhone | Chrome mobile offers **Add to Desktop** for published extensions. CrossLock runs on the computer. |
+| Safari on iPhone and iPad | Requires a separate Safari extension. |
+
+[Browser compatibility and mobile limits](docs/setup-and-use.md#browser-compatibility)
 
 ## Catalog mapping
 
@@ -29,7 +46,7 @@ Title matches, work-level catalog links, and possible edition differences are ad
 
 ## Privacy and license
 
-CrossLock runs in your browser and uses its local extension storage for your Steam key, SteamID64, and the last synced library snapshots. It uses store endpoints directly, with no project-operated backend. The storefront metadata requests for checking packages and bundles omit cookies. See [data handling, purchase risks, and liability](docs/setup-and-use.md#data-used-by-crosslock) and the [MIT License](LICENSE).
+CrossLock keeps your libraries in browser session memory and shows match details inside an extension-owned panel. It sends your Steam key and SteamID64 directly to Steam when you sync and processes your GOG import on your device. You can choose to remember your SteamID64 in the current browser profile. CrossLock never saves the API key. The storefront metadata requests for checking packages and bundles omit cookies. See the [privacy policy](PRIVACY.md), [purchase risks and liability](docs/setup-and-use.md#responsibility-and-liability), and the [MIT License](LICENSE).
 
 ## Quality and security checks
 
@@ -40,9 +57,10 @@ npm ci
 npm test
 npx playwright install chromium
 npm run test:browser
+npm run package:store
 ```
 
-Run `npm run test:browser -- --live` to also check public listings and disposable guest carts. See the [security policy](SECURITY.md) for private vulnerability reporting.
+Run `npm run test:browser -- --live` to also check permitted public listings and disposable guest carts. The store package command writes the runtime ZIP with `manifest.json` at its root. See the [Chrome Web Store submission notes](docs/chrome-web-store.md) and [security policy](SECURITY.md).
 
 ## Previous versions
 

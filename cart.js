@@ -5,7 +5,7 @@ const CrossLockCart = (() => {
   function isCart(store, pathname) {
     return store === "steam"
       ? /^\/cart\/?$/u.test(pathname)
-      : /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?checkout\/?$/iu.test(pathname);
+      : /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?checkout(?:\/[a-f0-9]{12})?\/?$/iu.test(pathname);
   }
 
   function storeProductLink(anchor, host, pattern) {
@@ -128,7 +128,11 @@ const CrossLockCart = (() => {
       if (lookupCache.size >= 64) lookupCache.delete(lookupCache.keys().next().value);
       const pending = (async () => {
         try {
-          const response = await fetch(listing, { credentials: "omit", signal });
+          const url = new URL(listing, location.origin);
+          if (url.origin !== location.origin) return null;
+          const response = await fetch(url, {
+            credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer", signal
+          });
           if (!response.ok || new URL(response.url).origin !== location.origin) return null;
           const page = document.createElement("template");
           page.innerHTML = await response.text();
@@ -154,24 +158,33 @@ const CrossLockCart = (() => {
     if (store === "steam") {
       return { ...offer, complete: listing.complete, products: listing.products };
     }
-    if (listing.kind === "bundle") return { ...offer, ...listing, key: offer.key };
-    const listed = listing.products[0];
-    const cartProduct = offer.products[0];
-    if (!listed?.id || (cartProduct.id && String(listed.id) !== String(cartProduct.id))) return offer;
+    const cartId = offer.products[0]?.id;
+    if (cartId && listing.parentId !== String(cartId)) return offer;
+    if (!listing.parentId) return { ...offer, ...listing, key: offer.key, complete: false };
     return { ...offer, ...listing, key: offer.key };
   }
 
-  async function resolveOffers(store, offers) {
+  async function resolveOffers(store, offers, signal) {
     const results = offers.slice();
-    const signal = AbortSignal.timeout(4500);
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (signal.aborted) abort();
+    signal.addEventListener("abort", abort, { once: true });
+    const deadline = setTimeout(abort, 4500);
     const queue = results.slice(0, limits.offers).entries();
-    await Promise.all(Array.from({ length: Math.min(limits.lookups, offers.length) }, async () => {
-      for (const [index, offer] of queue) {
-        results[index] = await resolveOffer(store, offer, signal);
-      }
-    }));
-    return results;
+    try {
+      await Promise.all(Array.from({ length: Math.min(limits.lookups, offers.length) }, async () => {
+        for (const [index, offer] of queue) {
+          if (controller.signal.aborted) break;
+          results[index] = await resolveOffer(store, offer, controller.signal);
+        }
+      }));
+      return results;
+    } finally {
+      clearTimeout(deadline);
+      signal.removeEventListener("abort", abort);
+    }
   }
 
-  return { isCart, read, resolveOffers };
+  return { isCart, read, resolveOffers, clearLookups: () => lookupCache.clear() };
 })();

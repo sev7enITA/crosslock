@@ -1,28 +1,53 @@
 # Set up CrossLock and check your cart
 
-This guide covers CrossLock **1.2.0**, which compares the contents of supported Steam and GOG shopping carts with your saved library from the other store. Use it in Chrome or Vivaldi with both libraries synced in the same browser profile.
+This guide covers the **CrossLock 1.3.0 candidate**, which compares supported Steam and GOG shopping carts with the opposite library. Load both libraries in the same Chrome or Vivaldi browser session.
+
+## Browser compatibility
+
+| Browser | CrossLock status |
+| --- | --- |
+| Chrome and Chromium on Windows, macOS and Linux | The same Manifest V3 package targets all three operating systems. Browser QA runs the packaged extension in Chromium on each system. |
+| Vivaldi desktop | Chromium extensions can be installed from the Chrome Web Store. CrossLock storefront flows have also been checked in Vivaldi on macOS. [Vivaldi extensions](https://help.vivaldi.com/desktop/appearance-customization/extensions/) |
+| Chrome on Android and iPhone | Chrome's **Add to Desktop** can send the installation to a computer. Chrome mobile does not run the extension itself. [Chrome installation guide](https://support.google.com/chrome/answer/2664769?hl=en) |
+| Vivaldi on Android | Vivaldi's Android versions with extension support can install from the Chrome Web Store with **Desktop Site** enabled. CrossLock needs device testing for the popup, both storefront layouts and both carts before mobile support is listed. [Vivaldi Android extensions](https://help.vivaldi.com/android/android-tools/extensions-on-android/) |
+| Safari on iPhone and iPad | A Safari Web Extension package and App Store distribution are required. The Chrome package is the current release target. [Apple Safari extensions](https://developer.apple.com/safari/extensions/) |
+
+CrossLock runs only in a compatible browser where it is enabled. Purchases completed in the Steam or GOG mobile apps are outside the browser extension's scope.
 
 ## 1. Install CrossLock
 
-1. Download the [1.2.0 development source ZIP](https://github.com/sev7enITA/crosslock/archive/refs/heads/main.zip), or use a supplied 1.2.0 build. Extract it to a folder you plan to keep. The latest [packaged release](https://github.com/sev7enITA/crosslock/releases) is 1.1.0 and covers product and bundle pages.
-2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode**.
+1. Download the [1.3.0 candidate source ZIP from `main`](https://github.com/sev7enITA/crosslock/archive/refs/heads/main.zip) and extract it to a folder you plan to keep. To preview the cart feature, use that ZIP. The latest [packaged GitHub release](https://github.com/sev7enITA/crosslock/releases) is 1.1.0 and covers product and bundle pages.
+2. Open `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode** in that browser profile.
 3. Choose **Load unpacked**, then select the extracted folder containing `manifest.json`.
 4. Open **CrossLock** from the browser’s extensions menu. Pin it in Chrome or show its button in Vivaldi if you want it on the toolbar. [Chrome installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked), [Vivaldi extension guide](https://help.vivaldi.com/desktop/appearance-customization/extensions/).
+5. Read the in-product data disclosure and choose **Enable store checks** to start setup. Checks are off until you enable them.
+
+**Updating a manual installation.** After updating the files in the loaded folder, use **Reload** on the CrossLock entry in the browser's extension manager. Then refresh any open storefront tabs and load your libraries again.
 
 ## 2. Connect Steam
 
 1. Sign in to the Steam account you want to check. Open the [official Steam Web API Key page](https://steamcommunity.com/dev/apikey).
-2. If Steam shows your user key, copy it. If Steam shows a registration form, enter the domain associated with your use, read the terms, and complete any confirmation Steam requests. For local use, the Steam Community suggests trying `localhost` if the form accepts it. [Steamworks user-key guide](https://partner.steamgames.com/doc/webapi_overview/auth#user_keys), [Steam Community discussion](https://steamcommunity.com/discussions/forum/7/3203747342913178526/).
+2. If Steam shows your user key, copy it. If Steam shows a registration form, enter the domain associated with your use, read the terms, and complete any confirmation Steam requests. Use an existing key only in accordance with Valve’s terms. [Steamworks user-key guide](https://partner.steamgames.com/doc/webapi_overview/auth#user_keys).
 3. Open [Steam Account Details](https://store.steampowered.com/account/) and copy the **17-digit Steam ID** shown under your account name. If your Steam Community profile address uses `/profiles/`, the number after that path is also your SteamID64. [Steam Support](https://help.steampowered.com/en/faqs/view/2816-BE67-5B69-0FEC).
-4. Open CrossLock. Paste the key into **Steam Web API Key** and the account number into **SteamID64**. Click **Sync Steam** and look for the game count and **Last synced** time.
+4. Open CrossLock. Paste the key into **Steam Web API Key** and the account number into **SteamID64**. Click **Sync Steam for this session** and look for the game count and **Last synced** time.
+5. To avoid retyping the number, select **Remember SteamID64 on this device** before syncing. CrossLock saves it in this browser profile after a successful sync. Clear the checkbox to forget it. The API key remains required for each sync.
 
 Enter the key only in your own CrossLock popup. Keep it out of chats, shared files, screenshots, and bug reports. If the key is exposed, manage or replace it through the official Steam page. [Steam Web API Terms of Use](https://steamcommunity.com/dev/apiterms).
 
-## 3. Connect GOG
+## 3. Import your GOG library
 
-1. Open [your GOG library](https://www.gog.com/account) in the same Chrome or Vivaldi profile and sign in to GOG.
-2. In CrossLock, click **Sync GOG (uses your browser session)**. Check for the game count and **Last synced** time.
-3. Sync again after buying, refunding, or changing accounts. If a sync fails, CrossLock can use the previous local snapshot and shows its date.
+1. Prepare a list of your GOG game titles. Paste one title per line into the popup or select a local TXT file with the same format.
+2. Click **Import GOG library**. Confirm that the game count matches your list. A list of titles produces advisory matches. A local JSON array can add a known GOG product ID and slug to support more precise matching.
+3. Update your lists after buying, refunding, or changing accounts. Load them again after 24 hours or a browser restart. If a library update fails, CrossLock can use the previous snapshot until that snapshot expires.
+
+Example JSON file
+
+```json
+[
+  { "title": "CrossCode", "id": "1252295864", "slug": "crosscode" },
+  { "title": "Hollow Knight" }
+]
+```
 
 ## 4. Check an existing shopping cart
 
@@ -33,9 +58,17 @@ Enter the key only in your own CrossLock popup. Keep it out of chats, shared fil
 
 For example, if you own *CrossCode* on Steam and add it to your GOG cart, open the GOG cart and look for **Items already in your Steam library** and **CrossCode · Verified product match**. If you own it on GOG and open a Steam cart containing it, look for **Items already in your GOG library**.
 
+### How CrossLock checks the cart
+
+After you enable store checks, CrossLock recognizes supported carts by their page address. It reads product IDs and titles from the cart and checks again when items change. On GOG it compares the items with your saved Steam snapshot. On Steam it uses your imported GOG snapshot.
+
+Opening or changing a cart does not sync either account. CrossLock may request public catalog details to identify a package or its bundled games. The panel shows when the Steam library was synced or the GOG list was imported. A no-match result only describes that saved snapshot. Recent purchases or omitted games can still be missing.
+
+If a failed update leaves an older snapshot without a match, CrossLock reports an inconclusive check. If the library is missing or expired, it prompts you to load it. Use the panel link to open CrossLock and choose **Sync Steam for this session** or **Import GOG library**. After you update the library, the open cart refreshes.
+
 ### Check before adding to the cart
 
-On a supported product, package, or bundle page, CrossLock can flag a duplicate before you add it. A verified product match temporarily locks that offer’s purchase control. Review the offer and select its confirmation checkbox if you want to proceed. In the shopping cart, CrossLock displays warnings and leaves the store’s payment controls available.
+On a supported product, package, or bundle page, CrossLock can flag a duplicate before you add it. Review the advisory panel, then use the store’s own purchase controls when you are ready.
 
 ## Limits and preparation before buying
 
@@ -45,7 +78,7 @@ On a supported product, package, or bundle page, CrossLock can flag a duplicate 
 
 ## Data used by CrossLock
 
-CrossLock uses the Steam user key and SteamID64 to request your game list from Steam. It uses the active GOG browser session to request your GOG library. The key, account ID, and library snapshots are saved in the extension’s local browser storage on your device. CrossLock runs without a project-operated backend or telemetry. Its warnings are added to the store page, where other page code can read what is displayed. Removing the extension clears its local storage. [Chromium storage behavior](https://developer.chrome.com/docs/extensions/reference/api/storage#local).
+CrossLock sends your key and SteamID64 directly to Steam when you sync. It handles your GOG list on your device and keeps both libraries in extension session memory. The popup lets you clear them or turn off checks and clear the associated data. The warning is visible to you inside an extension-owned panel. Store scripts cannot read its text or match details. For the full data flow and retention rules, see the [privacy policy](../PRIVACY.md).
 
 ## Responsibility and liability
 

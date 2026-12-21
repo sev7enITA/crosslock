@@ -2,10 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CrossLock</title>
   <style>
+    [hidden] { display: none !important; }
     body {
-      width: 340px;
+      width: 368px;
+      max-width: 100%;
+      box-sizing: border-box;
       margin: 0;
       padding: 14px;
       background: #0f172a;
@@ -36,7 +40,7 @@
     .steam-accent { color: #38bdf8; }
     .gog-accent { color: #c084fc; }
     .amber-accent { color: #f59e0b; }
-    input {
+    input, textarea {
       width: 100%;
       box-sizing: border-box;
       margin-bottom: 6px;
@@ -47,6 +51,8 @@
       color: #f8fafc;
       font-size: 12px;
     }
+    textarea { resize: vertical; font-family: inherit; }
+    a { color: #7dd3fc; }
     button {
       width: 100%;
       padding: 7px 10px;
@@ -83,11 +89,33 @@
       margin: 6px 0 0;
     }
     .setup-help a { color: #7dd3fc; }
+    .remember-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      margin-bottom: 4px;
+    }
+    .remember-option input { width: auto; margin: 0; }
+    @media (pointer: coarse) {
+      button, .remember-option { min-height: 44px; }
+    }
   </style>
 </head>
 <body>
   <h1><img src="icons/icon48.png" width="32" height="32" alt="" />CrossLock</h1>
 
+  <div class="card" id="privacy-controls">
+    <div class="card-title">Cart and product checks</div>
+    <p>After you enable checks, CrossLock reads game titles and product IDs on supported Steam and GOG listings and carts. The result appears in a CrossLock panel that store scripts cannot read.</p>
+    <p>When checking an offer or bundle, CrossLock may send the listing or package ID to that store for public catalog details. These requests omit cookies. Steam receives your key and SteamID64 only when you sync. Your GOG import stays on your device. Library snapshots last up to 24 hours within this browser session.</p>
+    <p><a href="https://github.com/sev7enITA/crosslock/wiki/Privacy-Policy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
+    <button id="btn-enable" class="btn-steam" disabled>Enable store checks</button>
+    <button id="btn-disable" class="btn-search" hidden>Turn off checks and clear libraries</button>
+    <div id="privacy-status" class="status" role="status">Reading preferences…</div>
+  </div>
+
+  <div id="library-controls" hidden>
   <div class="card">
     <div class="card-title">
       <span class="steam-accent">Steam library</span>
@@ -100,7 +128,12 @@
     </details>
     <input id="steam-key" type="password" placeholder="Steam Web API Key" aria-label="Steam Web API Key" autocomplete="off" />
     <input id="steam-id" type="text" inputmode="numeric" placeholder="SteamID64 (17 digits)" aria-label="SteamID64" />
-    <button id="btn-sync-steam" class="btn-steam">Sync Steam</button>
+    <label class="remember-option">
+      <input id="remember-steam-id" type="checkbox" aria-describedby="remember-steam-id-help" />
+      Remember SteamID64 on this device
+    </label>
+    <p id="remember-steam-id-help" class="setup-help">Saved in this browser profile after a successful sync. The API key is never saved.</p>
+    <button id="btn-sync-steam" class="btn-steam">Sync Steam for this session</button>
     <div id="steam-status" class="status" role="status">Reading library…</div>
   </div>
 
@@ -109,10 +142,12 @@
       <span class="gog-accent">GOG library</span>
       <span id="gog-count">0 games</span>
     </div>
-    <button id="btn-sync-gog" class="btn-gog">Sync GOG (uses your browser session)</button>
+    <p id="gog-import-help">Paste one game title per line or select a local TXT or JSON list. Importing replaces the GOG list for this browser session.</p>
+    <textarea id="gog-titles" rows="3" aria-label="GOG game titles" aria-describedby="gog-import-help" placeholder="One title per line"></textarea>
+    <input id="gog-file" type="file" accept=".txt,.json,text/plain,application/json" aria-label="GOG library file" />
+    <button id="btn-import-gog" class="btn-gog">Import GOG library</button>
     <div id="gog-status" class="status" role="status">Reading library…</div>
   </div>
-
   <div class="card">
     <div class="card-title">
       <span class="amber-accent">Manual title check</span>
@@ -120,6 +155,8 @@
     <input id="manual-query" type="text" placeholder="Enter a game title" />
     <button id="btn-manual-check" class="btn-search">Check both libraries</button>
     <div id="manual-result" class="search-result" role="status"></div>
+  </div>
+  <button id="btn-clear" class="btn-search">Clear both library snapshots</button>
   </div>
 
   <script src="matcher.js"></script>
