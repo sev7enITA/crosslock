@@ -1,5 +1,6 @@
 const CrossLockLibrary = (() => {
   const consentKey = "crossLockConsentV2";
+  const rememberedSteamIdKey = "rememberedSteamId64";
   const maxSnapshotAge = 24 * 60 * 60 * 1000;
   const stores = {
     steam: { name: "Steam", games: "steamGames", lastSync: "steamLastSync", failed: "steamSyncFailed" },
@@ -32,5 +33,5 @@ const CrossLockLibrary = (() => {
     return `Last synced: ${date}.`;
   }
 
-  return { consentKey, maxSnapshotAge, stores, storageKeys, snapshot, describe };
+  return { consentKey, rememberedSteamIdKey, maxSnapshotAge, stores, storageKeys, snapshot, describe };
 })();

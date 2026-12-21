@@ -20,6 +20,10 @@ This source tree contains the **1.3.0 Chrome Web Store candidate**. The latest p
 
 Title matches, work-level catalog links, and possible edition differences are advisory. A partial check or a missing warning leaves the result inconclusive. Check your libraries before paying. [How to interpret alerts and understand the risks](docs/setup-and-use.md#limits-and-preparation-before-buying).
 
+## Browser support
+
+The desktop package targets Chrome and Chromium-based browsers on Windows, macOS and Linux. Browser QA runs the packaged extension in Chromium on all three systems. The setup guide lists the current mobile options and their validation status. [Browser compatibility](docs/setup-and-use.md#browser-compatibility)
+
 ## Catalog mapping
 
 - [catalog.js](catalog.js) contains verified Steam AppID–GOG product ID pairs. The curated pairs distinguish products such as *Prey* (2006) and *Prey* (2017), or *Fallout 3* and its Game of the Year Edition. [Prey (2006)](https://steamdb.info/app/3970/), [Prey (2017)](https://store.steampowered.com/app/480490/Prey/), [Fallout 3 GOTY on GOG](https://www.gog.com/en/game/fallout_3_game_of_the_year_edition).
@@ -28,7 +32,7 @@ Title matches, work-level catalog links, and possible edition differences are ad
 
 ## Privacy and license
 
-CrossLock keeps your libraries in browser session memory and shows match details inside an extension-owned panel. It sends your Steam key and SteamID64 directly to Steam when you sync and processes your GOG import on your device. The storefront metadata requests for checking packages and bundles omit cookies. See the [privacy policy](PRIVACY.md), [purchase risks and liability](docs/setup-and-use.md#responsibility-and-liability), and the [MIT License](LICENSE).
+CrossLock keeps your libraries in browser session memory and shows match details inside an extension-owned panel. It sends your Steam key and SteamID64 directly to Steam when you sync and processes your GOG import on your device. You can choose to remember your SteamID64 in the current browser profile. CrossLock never saves the API key. The storefront metadata requests for checking packages and bundles omit cookies. See the [privacy policy](PRIVACY.md), [purchase risks and liability](docs/setup-and-use.md#responsibility-and-liability), and the [MIT License](LICENSE).
 
 ## Quality and security checks
 

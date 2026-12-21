@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CrossLock</title>
   <style>
     [hidden] { display: none !important; }
     body {
-      width: 340px;
+      width: 368px;
+      max-width: 100%;
+      box-sizing: border-box;
       margin: 0;
       padding: 14px;
       background: #0f172a;
@@ -86,6 +89,17 @@
       margin: 6px 0 0;
     }
     .setup-help a { color: #7dd3fc; }
+    .remember-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 36px;
+      margin-bottom: 4px;
+    }
+    .remember-option input { width: auto; margin: 0; }
+    @media (pointer: coarse) {
+      button, .remember-option { min-height: 44px; }
+    }
   </style>
 </head>
 <body>
@@ -114,6 +128,11 @@
     </details>
     <input id="steam-key" type="password" placeholder="Steam Web API Key" aria-label="Steam Web API Key" autocomplete="off" />
     <input id="steam-id" type="text" inputmode="numeric" placeholder="SteamID64 (17 digits)" aria-label="SteamID64" />
+    <label class="remember-option">
+      <input id="remember-steam-id" type="checkbox" aria-describedby="remember-steam-id-help" />
+      Remember SteamID64 on this device
+    </label>
+    <p id="remember-steam-id-help" class="setup-help">Saved in this browser profile after a successful sync. The API key is never saved.</p>
     <button id="btn-sync-steam" class="btn-steam">Sync Steam for this session</button>
     <div id="steam-status" class="status" role="status">Reading library…</div>
   </div>

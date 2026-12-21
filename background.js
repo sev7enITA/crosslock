@@ -12,6 +12,7 @@ const MAX_LIBRARY_GAMES = 20000;
 const syncBudget = 60000;
 const stores = Object.keys(CrossLockLibrary.stores);
 const libraryKeys = stores.flatMap(CrossLockLibrary.storageKeys);
+const { rememberedSteamIdKey } = CrossLockLibrary;
 const ready = Promise.all([
   chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
   chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
@@ -22,11 +23,12 @@ const ready = Promise.all([
   if (enabled) {
     await Promise.all(stores.map(expireLibrary));
   } else {
-    await clearLibraries();
+    await Promise.all([clearLibraries(), chrome.storage.local.remove(rememberedSteamIdKey)]);
   }
 });
 let enabled = false;
 let revision = 0;
+let rememberedSteamIdRevision = 0;
 let writes = Promise.resolve();
 
 function write(action) {
@@ -193,11 +195,12 @@ async function clearLibraries() {
   await Promise.all(stores.map((store) => chrome.alarms.clear(expiryPrefix + store)));
 }
 
-async function sync(store, load) {
+async function sync(store, load, steamIdToRemember) {
   if (syncInProgress.has(store)) throw new Error("A library update is already in progress.");
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), syncBudget);
   const started = revision;
+  const requestedSteamIdRevision = rememberedSteamIdRevision;
   syncInProgress.set(store, controller);
   const [gamesKey, dateKey, failedKey] = CrossLockLibrary.storageKeys(store);
   try {
@@ -212,6 +215,9 @@ async function sync(store, load) {
       const lastSync = Date.now();
       await chrome.alarms.create(expiryPrefix + store, { when: lastSync + CrossLockLibrary.maxSnapshotAge });
       await chrome.storage.session.set({ [gamesKey]: games, [dateKey]: lastSync, [failedKey]: false });
+      if (steamIdToRemember && requestedSteamIdRevision === rememberedSteamIdRevision) {
+        await chrome.storage.local.set({ [rememberedSteamIdKey]: steamIdToRemember });
+      }
     });
     return { count: games.length };
   } catch (error) {
@@ -325,7 +331,11 @@ async function handleMessage(message, sender) {
     return {};
   }
   if (message?.type === "GET_ACCESS") {
-    if (popup || !enabled) return { enabled };
+    if (!enabled) return { enabled };
+    if (popup) {
+      const data = await chrome.storage.local.get(rememberedSteamIdKey);
+      return { enabled, ...(enabled && { rememberedSteamId: data[rememberedSteamIdKey] }) };
+    }
     const opposite = page === "steam" ? "gog" : "steam";
     const data = await chrome.storage.session.get(CrossLockLibrary.storageKeys(opposite));
     const { status, games } = CrossLockLibrary.snapshot(data, opposite);
@@ -337,7 +347,7 @@ async function handleMessage(message, sender) {
       if (!requested) {
         enabled = false;
         await Promise.all([
-          chrome.storage.local.remove(CrossLockLibrary.consentKey),
+          chrome.storage.local.remove([CrossLockLibrary.consentKey, rememberedSteamIdKey]),
           clearLibraries()
         ]);
       } else {
@@ -354,8 +364,17 @@ async function handleMessage(message, sender) {
   }
   if (!popup) throw new Error("Unrecognized message type.");
   switch (message?.type) {
-    case "SYNC_STEAM":
-      return sync("steam", (signal) => syncSteamLibrary(message.apiKey, message.steamId, signal));
+    case "SYNC_STEAM": {
+      const steamId = typeof message.steamId === "string" ? message.steamId.trim() : "";
+      return sync("steam", (signal) => syncSteamLibrary(message.apiKey, steamId, signal),
+        message.rememberSteamId === true ? steamId : undefined);
+    }
+    case "FORGET_STEAM_ID":
+      await write(async () => {
+        rememberedSteamIdRevision++;
+        await chrome.storage.local.remove(rememberedSteamIdKey);
+      });
+      return {};
     case "IMPORT_GOG":
       return sync("gog", () => importGogLibrary(message.text, message.format));
     case "CLEAR_LIBRARIES":

@@ -2,6 +2,18 @@
 
 This guide covers the **CrossLock 1.3.0 candidate**, which compares supported Steam and GOG shopping carts with the opposite library. Load both libraries in the same Chrome or Vivaldi browser session.
 
+## Browser compatibility
+
+| Browser | CrossLock status |
+| --- | --- |
+| Chrome and Chromium on Windows, macOS and Linux | The same Manifest V3 package targets all three operating systems. Browser QA runs the packaged extension in Chromium on each system. |
+| Vivaldi desktop | Chromium extensions can be installed from the Chrome Web Store. CrossLock storefront flows have also been checked in Vivaldi on macOS. [Vivaldi extensions](https://help.vivaldi.com/desktop/appearance-customization/extensions/) |
+| Chrome on Android and iPhone | Chrome's **Add to Desktop** can send the installation to a computer. Chrome mobile does not run the extension itself. [Chrome installation guide](https://support.google.com/chrome/answer/2664769?hl=en) |
+| Vivaldi on Android | Vivaldi's Android versions with extension support can install from the Chrome Web Store with **Desktop Site** enabled. CrossLock needs device testing for the popup, both storefront layouts and both carts before mobile support is listed. [Vivaldi Android extensions](https://help.vivaldi.com/android/android-tools/extensions-on-android/) |
+| Safari on iPhone and iPad | A Safari Web Extension package and App Store distribution are required. The Chrome package is the current release target. [Apple Safari extensions](https://developer.apple.com/safari/extensions/) |
+
+CrossLock runs only in a compatible browser where it is enabled. Purchases completed in the Steam or GOG mobile apps are outside the browser extension's scope.
+
 ## 1. Install CrossLock
 
 1. Extract the supplied **1.3.0 candidate ZIP** to a folder you plan to keep. The latest [packaged GitHub release](https://github.com/sev7enITA/crosslock/releases) is 1.1.0 and covers product and bundle pages.
@@ -16,6 +28,7 @@ This guide covers the **CrossLock 1.3.0 candidate**, which compares supported St
 2. If Steam shows your user key, copy it. If Steam shows a registration form, enter the domain associated with your use, read the terms, and complete any confirmation Steam requests. Use an existing key only in accordance with Valve’s terms. [Steamworks user-key guide](https://partner.steamgames.com/doc/webapi_overview/auth#user_keys).
 3. Open [Steam Account Details](https://store.steampowered.com/account/) and copy the **17-digit Steam ID** shown under your account name. If your Steam Community profile address uses `/profiles/`, the number after that path is also your SteamID64. [Steam Support](https://help.steampowered.com/en/faqs/view/2816-BE67-5B69-0FEC).
 4. Open CrossLock. Paste the key into **Steam Web API Key** and the account number into **SteamID64**. Click **Sync Steam for this session** and look for the game count and **Last synced** time.
+5. To avoid retyping the number, select **Remember SteamID64 on this device** before syncing. CrossLock saves it in this browser profile after a successful sync. Clear the checkbox to forget it. The API key remains required for each sync.
 
 Enter the key only in your own CrossLock popup. Keep it out of chats, shared files, screenshots, and bug reports. If the key is exposed, manage or replace it through the official Steam page. [Steam Web API Terms of Use](https://steamcommunity.com/dev/apiterms).
 

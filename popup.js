@@ -2,6 +2,7 @@ const stores = ["steam", "gog"];
 const libraryKeys = stores.flatMap(CrossLockLibrary.storageKeys);
 const steamKey = document.getElementById("steam-key");
 const steamId = document.getElementById("steam-id");
+const rememberSteamId = document.getElementById("remember-steam-id");
 const gogTitles = document.getElementById("gog-titles");
 const gogFile = document.getElementById("gog-file");
 const queryField = document.getElementById("manual-query");
@@ -16,6 +17,14 @@ let checkedQuery = "";
 let revision = 0;
 let accessRevision = 0;
 let enabled = false;
+let rememberedSteamId = "";
+
+function showRememberedSteamId(value) {
+  const saved = typeof value === "string" && /^\d{17}$/u.test(value) ? value : "";
+  if (!steamId.value || steamId.value === rememberedSteamId) steamId.value = saved;
+  rememberedSteamId = saved;
+  rememberSteamId.checked = Boolean(saved);
+}
 
 function renderManualCheck(data) {
   searchResult.replaceChildren();
@@ -90,6 +99,7 @@ async function changeAccess(granted, button) {
     if (!granted) {
       steamKey.value = "";
       steamId.value = "";
+      showRememberedSteamId("");
       gogTitles.value = "";
       gogFile.value = "";
       queryField.value = "";
@@ -107,10 +117,20 @@ async function changeAccess(granted, button) {
 
 enableButton.addEventListener("click", () => changeAccess(true, enableButton));
 disableButton.addEventListener("click", () => changeAccess(false, disableButton));
+rememberSteamId.addEventListener("change", async () => {
+  if (rememberSteamId.checked) return;
+  try {
+    await send({ type: "FORGET_STEAM_ID" });
+    showRememberedSteamId("");
+  } catch (error) {
+    rememberSteamId.checked = Boolean(rememberedSteamId);
+    privacyStatus.textContent = error.message;
+  }
+});
 document.getElementById("btn-clear").addEventListener("click", async () => {
   accessRevision++;
   steamKey.value = "";
-  steamId.value = "";
+  steamId.value = rememberedSteamId;
   gogTitles.value = "";
   gogFile.value = "";
   syncErrors.clear();
@@ -135,8 +155,8 @@ for (const store of stores) {
         const apiKey = steamKey.value;
         const id = steamId.value;
         steamKey.value = "";
-        steamId.value = "";
-        await send({ type: "SYNC_STEAM", apiKey, steamId: id });
+        steamId.value = rememberedSteamId;
+        await send({ type: "SYNC_STEAM", apiKey, steamId: id, rememberSteamId: rememberSteamId.checked });
       } else {
         const requestedRevision = accessRevision;
         const file = gogFile.files[0];
@@ -172,7 +192,14 @@ chrome.storage.session.onChanged.addListener((changes) => {
   if (libraryKeys.some((key) => key in changes)) refreshState();
 });
 
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (CrossLockLibrary.rememberedSteamIdKey in changes) {
+    showRememberedSteamId(changes[CrossLockLibrary.rememberedSteamIdKey].newValue);
+  }
+});
+
 send({ type: "GET_ACCESS" }).then((response) => {
+  showRememberedSteamId(response.rememberedSteamId);
   showAccess(response.enabled);
   enableButton.disabled = false;
 }, (error) => {

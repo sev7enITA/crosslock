@@ -14,14 +14,14 @@ CrossLock shows an alert in your Steam cart when a game is already in your loade
 
 Enable store checks in the popup, sync your Steam library using your Steam Web API key and SteamID64, and import a local list of your GOG games. Your libraries stay in browser session memory for up to 24 hours. Steam receives your key and SteamID64 for the sync request. CrossLock may request public listing or package details by sending that product or package identifier to the respective store without cookies. The alert is rendered inside an isolated CrossLock panel. Both product and cart warnings leave purchase controls available.
 
-CrossLock is an independent project. Check ownership and edition details before paying.
+You can optionally remember your SteamID64 in the current browser profile. CrossLock never saves your API key. The listing targets desktop Chromium browsers. CrossLock is an independent project. Check ownership and edition details before paying.
 
 ## Privacy tab
 
 | Field | Declaration for this build |
 | --- | --- |
 | Privacy policy URL | [CrossLock privacy policy](https://github.com/sev7enITA/crosslock/wiki/Privacy-Policy) |
-| `storage` | Keeps the opt-in setting in local extension storage and keeps library snapshots in trusted session memory. |
+| `storage` | Keeps the opt-in setting and optional SteamID64 in local extension storage, and keeps library snapshots in trusted session memory. |
 | `alarms` | Schedules expiration and deletion of local library snapshots after 24 hours. |
 | Steam API host | Requests the library for the SteamID64 the user submits, using the user’s key in an HTTPS request header. |
 | Steam Store host | Reads package membership from the public Steam Store endpoint. |
@@ -40,7 +40,7 @@ CrossLock is an independent project. Check ownership and edition details before 
 3. Use a dedicated test Steam account and an approved test key. Sync the library, then add a title from it to a GOG cart. Confirm that the panel shows the Steam match and native checkout controls remain available. Do not complete a purchase.
 4. Turn off checks in the popup. Confirm both libraries clear and the alerts disappear from open tabs.
 
-Valve’s protocol uses the HTTPS `x-webapi-key` header and SteamID64 in the query. CrossLock disables caching and redirects for the sync and does not retain those values. Confirm the Dashboard declarations match that flow. See the [privacy operations checklist](privacy-operations.md).
+Valve’s protocol uses the HTTPS `x-webapi-key` header and SteamID64 in the query. CrossLock disables caching and redirects for the sync and never retains the key. The SteamID64 is stored on the device only when the user has selected the remember checkbox. Confirm the Dashboard declarations match that flow. See the [privacy operations checklist](privacy-operations.md).
 
 Keep any reviewer credential handoff in the Dashboard’s private **Test instructions** area. Use a test account controlled for that purpose. Keep personal credentials out of the listing, ZIP, source repository, screenshots, and support channels.
 

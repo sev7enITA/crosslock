@@ -10,9 +10,13 @@ permissions:
 
 jobs:
   browser:
-    name: Steam and GOG extension flows
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+    name: Steam and GOG extension flows (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -20,9 +24,15 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os != 'Linux'
+        run: npx playwright install chromium
       - name: Test the packaged extension
+        shell: bash
         run: |
-          npm run package:store
-          unzip -q output/crosslock-*-chrome-web-store.zip -d "$RUNNER_TEMP/crosslock-extension"
+          python_bin=python3
+          if [[ "$RUNNER_OS" == Windows ]]; then python_bin=python; fi
+          "$python_bin" scripts/package-store.py
+          "$python_bin" -m zipfile -e output/crosslock-*-chrome-web-store.zip "$RUNNER_TEMP/crosslock-extension"
           CROSSLOCK_TEST_EXTENSION="$RUNNER_TEMP/crosslock-extension" npm run test:browser

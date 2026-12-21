@@ -325,6 +325,7 @@ async function main() {
     const steamPage = await context.newPage();
     const gogPage = await context.newPage();
     const popup = await context.newPage();
+    await popup.setViewportSize({ width: 320, height: 640 });
     await steamPage.goto(steam);
     await gogPage.goto(gogCart);
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -332,6 +333,7 @@ async function main() {
     const logo = popup.locator('h1 img[src="icons/icon48.png"]');
     await logo.waitFor();
     assert.ok(await logo.evaluate((image) => image.complete && image.naturalWidth > 0));
+    assert.ok(await popup.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     assert.equal(await steamPage.locator(banner).count(), 0);
     assert.equal(await gogPage.locator(banner).count(), 0);
     assert.deepEqual(gogRequests, []);
@@ -372,6 +374,26 @@ async function main() {
     }));
     assert.equal(saved.steamAlarm.scheduledTime, saved.session.steamLastSync + 24 * 60 * 60 * 1000);
     assert.doesNotMatch(JSON.stringify(saved), new RegExp(`${syntheticKey}|${syntheticId}`, "u"));
+    await popup.locator("#steam-key").fill(syntheticKey);
+    await popup.locator("#steam-id").fill(syntheticId);
+    await popup.getByRole("checkbox", { name: "Remember SteamID64 on this device" }).check();
+    await popup.locator("#btn-sync-steam").click();
+    await popup.waitForFunction(async (id) => {
+      const stored = await chrome.storage.local.get("rememberedSteamId64");
+      return stored.rememberedSteamId64 === id;
+    }, syntheticId);
+    await popup.reload();
+    await popup.locator("#steam-id").waitFor();
+    assert.equal(await popup.locator("#steam-id").inputValue(), syntheticId);
+    assert.equal(await popup.locator("#steam-key").inputValue(), "");
+    await popup.getByRole("checkbox", { name: "Remember SteamID64 on this device" }).uncheck();
+    await popup.waitForFunction(async () => {
+      const storage = await chrome.storage.local.get("rememberedSteamId64");
+      return storage.rememberedSteamId64 === undefined;
+    });
+    console.log("PASS the 320px popup remembers only the optional SteamID64 and can forget it");
+    await popup.locator("#manual-query").fill("CrossCode");
+    await popup.locator("#btn-manual-check").click();
     await seed(worker);
     await popup.locator("#manual-result").getByText(/GOG · Same title in your library: CrossCode/).waitFor();
     await verifyFixture(steamPage, steam);
@@ -466,12 +488,13 @@ async function main() {
     assert.equal(await worker.evaluate(() => globalThis.pendingLookup?.aborted), true);
     console.log("PASS revocation removes the notice, clears consent and libraries, and aborts active worker metadata requests");
 
-    await worker.evaluate(async () => {
+    await worker.evaluate(async (id) => {
       await chrome.storage.local.set({
-        crossLockConsentV1: true, steamApiKey: "legacy-key", steamId: "legacy-id", steamGames: []
+        crossLockConsentV1: true, crossLockConsentV2: true, rememberedSteamId64: id,
+        steamApiKey: "legacy-key", steamId: "legacy-id", steamGames: []
       });
       await chrome.storage.session.set({ steamGames: [{ id: "368340", title: "CrossCode" }] });
-    });
+    }, syntheticId);
     await context.close();
     context = await launch();
     const restarted = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");
@@ -479,8 +502,10 @@ async function main() {
       await ready;
       return { local: await chrome.storage.local.get(null), session: await chrome.storage.session.get(null) };
     });
-    assert.deepEqual(nowStored, { local: {}, session: {} });
-    console.log("PASS restart clears session data and migrates legacy credentials, snapshots and consent");
+    assert.deepEqual(nowStored, {
+      local: { crossLockConsentV2: true, rememberedSteamId64: syntheticId }, session: {}
+    });
+    console.log("PASS browser restart keeps the opted-in ID and clears session data and legacy records");
   } finally {
     await context?.close();
     await rm(directory, { recursive: true, force: true });

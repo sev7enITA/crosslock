@@ -126,7 +126,8 @@ test("distinguishes never-synced, failed, stale, and synced empty libraries", as
 
 test("consent gates checks and sync, legacy plaintext data is removed, and Steam credentials stay transient", async () => {
   const data = {};
-  const local = { steamApiKey: "old-test-key", steamId: "old-id", steamGames: [{ title: "Legacy" }] };
+  const local = { crossLockConsentV1: true, steamApiKey: "old-test-key", steamId: "old-id",
+    steamGames: [{ title: "Legacy" }] };
   const requests = [];
   const { send } = loadExtension({
     data, local,
@@ -159,6 +160,44 @@ test("consent gates checks and sync, legacy plaintext data is removed, and Steam
   await send({ type: "SET_ACCESS", enabled: false });
   assert.deepEqual(data, {});
   assert.deepEqual(local, {});
+});
+
+test("SteamID64 is remembered only on opt-in and is visible only to the popup", async () => {
+  const local = { crossLockConsentV2: true };
+  const fetch = async () => json({ response: { game_count: 0 } });
+  const { send } = loadExtension({ local, fetch });
+  const request = { type: "SYNC_STEAM", apiKey: testKey, steamId: testId, rememberSteamId: true };
+  assert.equal((await send({ ...request, apiKey: "invalid" })).ok, false);
+  assert.equal(local.rememberedSteamId64, undefined);
+  assert.equal((await send(request)).ok, true);
+  assert.deepEqual(local, { crossLockConsentV2: true, rememberedSteamId64: testId });
+  assert.equal((await send({ type: "GET_ACCESS" }, storefrontSender("gog"))).rememberedSteamId, undefined);
+  assert.equal((await send({ type: "FORGET_STEAM_ID" }, storefrontSender("gog"))).ok, false);
+
+  const restarted = loadExtension({ local, fetch });
+  assert.equal((await restarted.send({ type: "GET_ACCESS" })).rememberedSteamId, testId);
+  assert.equal((await restarted.send({ type: "FORGET_STEAM_ID" })).ok, true);
+  assert.equal((await restarted.send({ type: "GET_ACCESS" })).rememberedSteamId, undefined);
+  assert.equal((await restarted.send(request)).ok, true);
+  await restarted.send({ type: "SET_ACCESS", enabled: false });
+  assert.deepEqual(local, {});
+});
+
+test("forgetting SteamID64 prevents an already running sync from saving it again", async () => {
+  const local = { crossLockConsentV2: true, rememberedSteamId64: testId };
+  let release;
+  let started;
+  const requestStarted = new Promise((resolve) => { started = resolve; });
+  const { send } = loadExtension({ local, fetch: async () => new Promise((resolve) => {
+    release = resolve;
+    started();
+  }) });
+  const pending = send({ type: "SYNC_STEAM", apiKey: testKey, steamId: testId, rememberSteamId: true });
+  await requestStarted;
+  assert.equal((await send({ type: "FORGET_STEAM_ID" })).ok, true);
+  release(json({ response: { game_count: 0 } }));
+  assert.equal((await pending).count, 0);
+  assert.equal(local.rememberedSteamId64, undefined);
 });
 
 test("revoking while Steam sync is pending keeps the session data cleared", async () => {
